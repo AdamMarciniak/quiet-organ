@@ -1,0 +1,12 @@
+build/
+work/
+Organs/
+*.app/
+.DS_Store
+__pycache__/
+*.pyc
+*.wav
+*.rar
+*.zip
+*.partial
+settings.json*

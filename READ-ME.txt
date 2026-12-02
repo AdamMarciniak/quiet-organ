@@ -1,0 +1,150 @@
+QUIET ORGAN 0.1.5 — DEVELOPMENT PROTOTYPE
+
+INSTALL ON YOUR MAC
+
+1. Transfer the ZIP by email, AirDrop, USB drive, or file sharing.
+2. Double-click the ZIP. Keep Quiet Organ.app and Organs together inside
+   the Quiet Organ Transfer folder. You can move that whole folder into Applications.
+3. Open Quiet Organ.app. No Rust, Python, Xcode, or Hauptwerk installation is required.
+4. This build is locally signed, not Apple-notarized. On Monterey, if macOS
+   reports an unidentified developer, Control-click the app in Finder, select
+   Open, then confirm Open for this app. Do not disable Gatekeeper globally.
+5. Connect the MIDI organ. In Advanced, learn the lower keyboard, upper
+   keyboard, and pedalboard: press the lowest key, then the highest key.
+   Learn the expression pedal by moving it. Close Advanced when finished.
+
+The application contains Intel x86_64 and Apple Silicon arm64 executables.
+Its minimum deployment target is macOS 12.0, including Monterey 12.7.4.
+The Intel build has been compiled and inspected; it has not yet been run on
+the late-2013 MacBook Pro.
+
+PLAYING
+
+LOWER KEYBOARD SOUNDS ON PEDALS
+In the Pedals section, the extra buttons prefixed "Lower:" let you choose
+lower-keyboard sounds independently for the pedalboard. They need not be
+selected on the lower keyboard. You can combine them with normal pedal stops.
+They use the Pedals volume slider and save with stop registrations and on quit.
+No additional sample memory is needed: they share the loaded sample bank.
+
+MAC KEYBOARD TESTING
+Enable "Play with Mac keyboard", select Lower / Upper / Pedals and an octave.
+Turn on at least one stop in that division, then hold keys to play:
+  White notes: A S D F G H J K (C D E F G A B C)
+  Black notes: W E T Y U (C# D# F# G# A#)
+You can hold multiple keys for chords, subject to your keyboard's rollover limit.
+The main organ window must be active. Switching windows, changing the division
+or octave, sleeping, and Silence release computer-held notes. MIDI remains
+independent. Keyboard mode, division and octave are saved automatically.
+Expression is now visible and adjustable beside the keyboard controls. At 0%
+it mutes the organ even when notes are showing as active voices; move the pedal
+or raise the Expression slider to hear sound. The pedal can change it again.
+
+The full transfer folder automatically loads Stiehr-Mockers on first launch.
+Select stops to make sound. Lower = Grand Orgue; upper = Positif; pedals = Pedale.
+The built-in practice organ also works without external downloads.
+These are generated demonstration tones, not recordings from a real organ.
+Select stops (blue = on). Each keyboard has its own volume slider:
+  Lower / Upper / Pedals: 0% = muted, 100% = original division level.
+  Volume: overall output level, applied together with the expression pedal.
+Keyboard levels are smoothed to reduce clicks and saved automatically.
+They remain independent of expression and of stop-registration memories.
+Eight stop memories are available per organ: choose Memory 1–8 and Save stops;
+use Recall to restore it. Silence clears all sounding notes.
+
+Default MIDI channels, before learning: lower 1, upper 2, pedals 3.
+Default expression input: CC 11. Learning binds the actual source and channel.
+The third manual is unused in this prototype, as requested.
+
+AUDIO, SLEEP AND LOGIN
+
+Select a preferred USB audio output in Advanced. If it disappears, the app
+falls back to built-in audio and periodically tries the preferred device again.
+Sleep stops audio; wake rebuilds the connections and raises the app window.
+Disconnected MIDI inputs clear held notes. No held notes are restored on wake.
+The application saves device IDs, mappings, levels, organ selection and stops.
+Settings are in ~/Library/Application Support/QuietOrgan/settings.json,
+with an atomic write and a previous-file backup. They are local to each Mac;
+this distribution does not include your personal settings. The personal-transfer
+package includes your imported Stiehr-Mockers samples and their original license.
+
+After moving the app into Applications, you can enable "Open automatically
+after login" in Advanced. This takes effect on your next login. Disable it
+before moving the app elsewhere, then re-enable it from its new location.
+
+CRACOW IMPORT
+
+Cracow, St. John Cantius by Piotr Grabowski is available in Organs/Cracow.
+Use Open organ and select Organs/Cracow/organ.json. The app remembers it.
+This configuration includes manuals I and II and pedals: 28 stops, 1,505 pipes,
+3,010 attack/release samples. Sample memory is 3.717 GiB in stereo 16-bit.
+Manual III is omitted. Original pitch metadata and per-pipe levels are applied;
+sustain loops use 5 ms crossfades and release transitions use 100 ms crossfades.
+One full release tail per pipe is included. Alternate short/medium releases,
+wind model, couplers, tremulants, noises and acoustic swell filtering are not
+implemented. Your downloaded original RAR remains unchanged.
+To transfer both organs, copy the whole Quiet Organ Transfer folder with its
+app and Organs subfolder. The earlier Stiehr ZIP does not include Cracow.
+
+CURRENT SAMPLE SUPPORT — PLEASE READ
+
+This is an engine prototype, not a complete Hauptwerk replacement yet.
+Your Jeux d’orgues 2 archive has been converted: 27 stops, 1,331 pipes,
+1,269 sample references, original stop images, sustain loops and embedded
+release tails. Decoded sample memory is about 418 MiB. The original license
+allows personal use; do not publish this sample package. See License.rtf.
+It can load WAV samples described by a Quiet Organ JSON manifest.
+It does NOT yet directly import Hauptwerk packages/XML, GrandOrgue .organ
+files, RAR archives, FLAC samples, or encrypted/iLok-protected sample sets.
+Friesach has not yet been imported or validated. Downloaded organs need an
+importer/conversion step before this app can use them. Do not select a raw
+Hauptwerk archive in the Open organ dialog.
+
+Supported sample playback: mono/stereo PCM WAV (16/24/32 bit) and float32 WAV,
+converted to resident stereo PCM16; forward sustain loops; one optional
+release sample per pipe; multiple layers per note; optional stop images.
+Samples are limited to 8 GiB of decoded PCM storage per organ. The previous
+organ is unloaded before loading another to limit peak memory use.
+The current expression model changes amplitude; acoustic swell filtering,
+couplers, tremulants, reverb, advanced release selection and voicing are not
+implemented. Registration memories store stops, not the keyboard balance.
+
+SMALLER FREE SAMPLE DOWNLOADS
+
+Jeux d'orgues 2 — Stiehr-Mockers:
+https://jeuxdorgues.com/jeux-d-orgues-2-stiehr-mockers/
+The publisher lists a 174 MB Hauptwerk 4+ download, with two manuals and
+pedals, and also supplies a GrandOrgue/MyOrgan download. This is an older
+recording, useful for testing. This specific Hauptwerk archive is now imported in your full transfer folder.
+
+Burea Funeral Chapel by Lars Palo:
+https://familjenpalo.se/vpo/download/
+The publisher lists a 92.2 MB GrandOrgue download (216.2 MB unpacked).
+It has one manual and pedals. This is another small import-development option.
+The small app-only ZIP has no samples; the full personal-transfer ZIP includes Stiehr-Mockers.
+
+VALIDATION
+
+Automated engine tests cover MIDI routing, keyboard calibration, registrations,
+release samples, expression, independent division gain, queue overflow,
+bounded voices, 1,000 audio reconfigurations, concurrent event producers,
+WAV bounds and allocation-free rendering. Normal and undefined-behaviour
+sanitizer tests pass. AddressSanitizer could not run in this build environment:
+its runtime also aborts for an empty program.
+All 1,331 imported pipes passed offline attack, sustain, finite-output and
+release-completion checks. The imported stop graphics render in the native app.
+Native UI, registration persistence, Core Audio startup, virtual MIDI learning,
+voice activation and clearing notes on MIDI removal have been exercised.
+Hardware sleep/wake, the USB interface, full Friesach loading, and latency on
+the 2013 Intel Mac still require testing. Do not treat the prototype as a
+verified unattended instrument yet.
+
+SOURCE BUILD
+
+The separate source ZIP contains src/, tests/, and scripts/.
+On a Mac with Xcode Command Line Tools:
+  bash scripts/build.sh
+  bash scripts/test.sh
+No third-party libraries are required. The UI uses AppKit, with a C++17 engine
+and Core Audio/CoreMIDI integration. The audio callback performs no file I/O,
+heap allocation, locks or sample loading.
