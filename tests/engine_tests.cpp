@@ -82,6 +82,41 @@ static void tests() {
     auto releaseBank = organ(true); c = config(); e->configure(&releaseBank, c, 48000, {1, 0}, .5f);
     e->push(midi(0x90, 60)); render(*e); e->push(midi(0x80, 60)); render(*e, 3); assert(e->activeVoices() == 0);
 
+    // Opposite polarity identifies which recording actually reached the output.
+    auto tremBank = organ();
+    Sample recorded = tremBank.samples[0];
+    std::fill(recorded.pcm.begin(), recorded.pcm.end(), -8192);
+    tremBank.samples.push_back(std::move(recorded));
+    tremBank.stops[0].tremNotes[60].push_back({1,-1,1});
+    e->configure(&tremBank,config(),48000,{1,0},.5f);
+    Event source; source.type = EventType::Sound; source.a = 7;
+    for (bool useRecording : {false,true,false}) {
+        e->push(Event{}); source.value = useRecording; e->push(source);
+        e->push(midi(0x90,60)); render(*e);
+        assert(useRecording ? left.back()<-.1f : left.back()>.1f);
+    }
+    e->push(Event{}); source.value = 1; e->push(source);
+    e->push(midi(0x90,61)); render(*e); assert(left.back()>.1f);
+
+    // Every division feeds the same room, including after the last voice ends.
+    for (uint8_t division=0; division<3; ++division) {
+        auto roomBank = organ(true); roomBank.stops[0].division = division;
+        for (float amount : {0.f,1.f}) {
+            e->configure(&roomBank,config(),48000,{1,0},.5f);
+            Event room; room.type = EventType::Reverb; room.value = amount; e->push(room);
+            Event note; note.type = EventType::ComputerKey; note.a = 60; note.b = division; note.value = 1;
+            e->push(note); render(*e,8); note.value = 0; e->push(note);
+            size_t allocated = allocations.load(); render(*e,10);
+            assert(allocations.load()==allocated && e->activeVoices()==0);
+            for (const auto& channel : {left,right}) {
+                bool hasTail = std::any_of(channel.begin(),channel.end(),[](float x){return std::abs(x)>.0001f;});
+                assert(hasTail == (amount>0));
+            }
+            e->push(Event{}); render(*e,8);
+            assert(std::all_of(left.begin(),left.end(),[](float x){return x==0;}));
+        }
+    }
+
     // Embedded release begins at its cue, without replaying the attack or loop.
     auto embedded = organ(); embedded.samples[0].pcm.resize(4000 * 2, -8192);
     embedded.stops[0].notes[60][0] = {0, 0, 1, 3000};
@@ -173,6 +208,122 @@ static void divisionVolumeTest() {
     volume.a = 255; volume.value = .9; e->push(volume); render(*e);
     assert(std::abs(left.back()-.09375f) < .00001f);
 }
+static void onDemandTest() {
+    auto bank = organ();
+    bank.onDemand = true;
+    bank.samples.resize(3);
+    Stop deferred = bank.stops.front();
+    for (auto& notes : deferred.notes) notes = {{1, 2}};
+    bank.stops.push_back(std::move(deferred));
+    auto engine = std::make_unique<Engine>();
+
+    bool rejected = false;
+    try { engine->configure(&bank, config(), 48000, {3, 0}, .5f); }
+    catch (const std::exception&) { rejected = true; }
+    assert(rejected);
+    engine->configure(&bank, config(), 48000, {1, 0}, .5f);
+    assert(engine->push(midi(0x90, 60)));
+    render(*engine);
+    assert(engine->activeVoices() == 1);
+
+    const auto source = organ(true);
+    bank.samples[1] = source.samples[0];
+    bank.samples[2] = source.samples[1];
+    Event enable{};
+    enable.type = EventType::Stops;
+    enable.stops = {3, 0};
+    assert(engine->push(enable));
+    auto allocationsBefore = allocations.load();
+    render(*engine);
+    assert(allocations.load() == allocationsBefore);
+    assert(engine->activeVoices() == 2);
+    assert(engine->push(midi(0x80, 60)));
+    render(*engine, 10);
+    assert(engine->activeVoices() == 0);
+}
+
+// Compare irregular callback sizes against one frame at a time while layers finish,
+// slots are stolen and reused, and an old release overlaps another press of the same key.
+static void layeredReleaseTest() {
+    auto bank = organ(true);
+    for (size_t i = 0; i < bank.samples.size(); ++i) {
+        auto& pcm = bank.samples[i].pcm;
+        for (size_t j = 0; j < pcm.size(); ++j) pcm[j] = int16_t((j * 971 + i * 103) % 16000 - 8000);
+    }
+    bank.samples[1].pcm.resize(47 * 2);
+    for (auto& pipes : bank.stops[0].notes) {
+        pipes[0].pitchRatio = .97f;
+        pipes.push_back({1, -1, .8f});
+        pipes.push_back({0, 1, .6f});
+    }
+    auto configWithLayers = config();
+    configWithLayers.voiceLimit = 5;
+    configWithLayers.sound.adaptiveRelease = true;
+    auto batched = std::make_unique<Engine>(), single = std::make_unique<Engine>();
+    for (auto engine : {batched.get(),single.get()})
+        engine->configure(&bank,configWithLayers,48000,{1,0},.3f);
+    auto send = [&](Event e) { assert(batched->push(e) && single->push(e)); };
+    auto compare = [&](size_t frames) {
+        batched->render(left.data(),right.data(),frames);
+        for (size_t i = 0; i < frames; ++i) {
+            float l, r;
+            single->render(&l,&r,1);
+            assert(l == left[i] && r == right[i]);
+        }
+        assert(single->activeVoices() == batched->activeVoices());
+    };
+    send(midi(0x90,60)); compare(53); assert(batched->activeVoices() == 2);
+    send(midi(0x90,61)); compare(7);
+    send(midi(0x80,60)); send(midi(0x90,60)); compare(11);
+    assert(batched->stolenVoices() > 0);
+    send(midi(0x80,61)); compare(39);
+    send(midi(0x80,60)); compare(311);
+    assert(batched->activeVoices() == 0 && left[310] == 0 && right[310] == 0);
+}
+
+static void soundModelTest() {
+    auto bank = organ(true);
+    bank.stops[0].division = 1;
+    for (size_t i = 0; i < bank.samples[0].frames(); ++i) {
+        auto n = int16_t(8000 * std::sin(i * .8));
+        bank.samples[0].pcm[i*2] = bank.samples[0].pcm[i*2+1] = n;
+    }
+    auto waveform = [&](SoundSettings sound, bool closePedal) {
+        auto e = std::make_unique<Engine>();
+        auto c = config(); c.sound = sound; c.routes[0].division = 1;
+        e->configure(&bank,c,48000,{1,0},.5f);
+        if (closePedal) {
+            Event ex; ex.type = EventType::Expression; ex.value = .2f; e->push(ex);
+        }
+        e->push(midi(0x90,60)); render(*e,30);
+        return left;
+    };
+    const auto baseline = waveform({},false);
+    SoundSettings s; s.wind = 1; assert(waveform(s,false) != baseline);
+    s = {}; s.tremDepth = .7f; assert(waveform(s,false) != baseline);
+    auto slow = waveform(s,false); s.tremRate = 8; assert(waveform(s,false) != slow);
+    s = {}; s.levelDb[0] = -6; auto quieter = waveform(s,false);
+    assert(std::abs(quieter[100] - baseline[100] * .501187f) < .0001f);
+    s = {}; s.brightness[0] = -8; assert(waveform(s,false) != baseline);
+    s = {}; s.swell = true; assert(waveform(s,true) != waveform({},true));
+
+    Sample shortTail = bank.samples[1];
+    shortTail.pcm.assign(960, -8192);
+    bank.samples.push_back(std::move(shortTail));
+    for (auto& notes : bank.stops[0].notes) {
+        notes[0].releases.push_back({2, 25, 0});
+        notes[0].releaseFadeMs = 0;
+    }
+    for (int blocks : {1,4}) {
+        auto e = std::make_unique<Engine>(); auto c = config();
+        c.routes[0].division = 1; c.sound.adaptiveRelease = true;
+        e->configure(&bank,c,48000,{1,0},.5f);
+        e->push(midi(0x90,60)); render(*e,blocks);
+        e->push(midi(0x80,60)); render(*e);
+        assert(blocks == 1 ? left[10] < 0 : left[10] > 0);
+    }
+}
+
 static void waveTest(const std::string& path) {
     std::vector<uint8_t> wav;
     auto word = [&](uint32_t n, unsigned bytes) { for (unsigned i = 0; i < bytes; ++i) wav.push_back(uint8_t(n >> (i * 8))); };
@@ -187,22 +338,83 @@ static void waveTest(const std::string& path) {
     assert(s.frames() == 2 && s.pcm[0] == 32767 && s.pcm[1] == 32767 && s.pcm[2] == -32768 && s.loopEnd == 2);
     bool threw = false; try { loadWave(path, 4); } catch (...) { threw = true; } assert(threw);
     wav.resize(wav.size() - 3); write(); threw = false; try { loadWave(path, 8); } catch (...) { threw = true; } assert(threw);
+    // Native stereo PCM is read directly, retaining polarity, channel order and loop metadata.
+    wav.clear();
+    tag("RIFF"); word(112,4); tag("WAVE"); tag("fmt "); word(16,4); word(1,2); word(2,2);
+    word(44100,4); word(176400,4); word(4,2); word(16,2);
+    tag("data"); word(8,4); word(0x8000,2); word(0x1234,2); word(0x7fff,2); word(0xfffe,2);
+    tag("smpl"); word(60,4); for (int i = 0; i < 7; ++i) word(0,4); word(1,4); word(0,4);
+    word(0,4); word(0,4); word(0,4); word(1,4); word(0,4); word(0,4);
+    write(); s = loadWave(path,8);
+    assert(s.rate == 44100 && s.loopStart == 0 && s.loopEnd == 2);
+    assert((s.pcm == std::vector<int16_t>{-32768, 0x1234, 32767, -2}));
+    threw = false; try { loadWave(path,7); } catch (...) { threw = true; } assert(threw);
     std::remove(path.c_str());
 }
-static void pedalBorrowTest() {
-    auto bank=organ(); size_t sampleCount=bank.samples.size(); addLowerPedalStops(bank);
-    assert(bank.stops.size()==2 && bank.samples.size()==sampleCount);
-    addLowerPedalStops(bank); assert(bank.stops.size()==2);
-    assert(bank.stops[1].division==2 && bank.stops[1].notes[60][0].attack==0);
-    auto c=config(); c.routes[1]={7,2,36,67,36,2,true};
-    auto e=std::make_unique<Engine>(); e->configure(&bank,c,48000,{2,0},.5f);
-    e->push(midi(0x90,60)); render(*e); assert(e->activeVoices()==0);
+static void pedalCouplerTest() {
+    auto bank = organ();
+    for (int division : {1,2}) {
+        Stop stop = bank.stops.front(); stop.division = division;
+        bank.stops.push_back(std::move(stop));
+    }
+    auto c = config(); c.routes[1] = {7,2,36,67,36,2,true};
+    auto e = std::make_unique<Engine>(); e->configure(&bank,c,48000,{7,0},.5f);
     e->push(midi(0x92,60)); render(*e); assert(e->activeVoices()==1);
-    Event stops; stops.type=EventType::Stops; stops.stops[0]=3; e->push(stops); render(*e); assert(e->activeVoices()==2);
-    e->push(midi(0x80,60)); render(*e,12); assert(e->activeVoices()==1);
-    e->push(midi(0x82,60)); render(*e,12); assert(e->activeVoices()==0);
-    c.divisionVolumes[2]=0; e->configure(&bank,c,48000,{2,0},.5f);
-    e->push(midi(0x92,60)); render(*e); assert(e->activeVoices()==1 && left.back()==0);
+    Event registration; registration.type = EventType::Stops; registration.stops[0] = 7;
+    for (unsigned mask : {1,3,2,0}) {
+        registration.pedalCouplers = mask; e->push(registration); render(*e,12);
+        assert(e->activeVoices() == 1 + (mask&1) + ((mask>>1)&1));
+    }
+    registration.pedalCouplers = 3; registration.stops[0] = 1; e->push(registration);
+    e->push(midi(0x90,60)); render(*e,12); assert(e->activeVoices()==1);
+    e->push(midi(0x82,60)); render(*e,12); assert(e->activeVoices()==1);
+    e->push(midi(0x80,60)); render(*e,12); assert(e->activeVoices()==0);
+}
+static void pedalCouplerVolumeTest() {
+    auto bank = organ();
+    auto c = config();
+    for (uint8_t d : {1,2}) {
+        Stop stop = bank.stops.front(); stop.division = d; bank.stops.push_back(std::move(stop));
+        c.routes[d] = {7,d,36,96,36,d,true};
+    }
+    c.pedalCouplers = 3;
+    c.divisionVolumes = {.8f,.6f,.4f,1};
+    c.couplerVolumes[0] = {true,.2f}; c.couplerVolumes[1] = {true,.9f};
+    auto e = std::make_unique<Engine>(); e->configure(&bank,c,48000,{7,0},.5f);
+    auto check = [&](float total, unsigned voices) {
+        render(*e,32);
+        assert(std::abs(left.back() - .125f * total) < .00005f);
+        assert(left == right && e->activeVoices() == voices);
+    };
+    e->push(midi(0x92,60)); check(.2f+.9f+.4f,3);
+    // Keep one pedal key held. Each fader must affect only its own set of stops.
+    Event great; great.type = EventType::CouplerVolume; great.a = 0; great.b = 1; great.value = 0;
+    e->push(great); check(.9f+.4f,3);
+    Event pedal; pedal.type = EventType::DivisionVolume; pedal.a = 2; pedal.value = 0;
+    e->push(pedal); check(.9f,3);
+    great.value = .2f; e->push(great); check(.2f+.9f,3);
+    pedal.value = .4f; e->push(pedal); check(.2f+.9f+.4f,3);
+    // A hand takes over a sounding pipe of the same pitch without another attack.
+    e->push(midi(0x90,60)); render(*e);
+    assert(left.front() < left.back() && left.front() < .19f);
+    check(.8f+.9f+.4f,3);
+    e->push(midi(0x91,64)); check(.8f+.6f+.9f+.4f,4);
+    Event volume; volume.type = EventType::CouplerVolume; volume.a = 1; volume.b = 1; volume.value = 0;
+    e->push(volume); check(.8f+.6f+.4f,4);
+    e->push(midi(0x80,60)); check(.2f+.6f+.4f,4);
+    // Bypass restores the manual fader for pedal notes already sounding.
+    volume.b = 0; e->push(volume); check(.2f+.6f+.6f+.4f,4);
+    Event manual; manual.type = EventType::DivisionVolume; manual.a = 0; manual.value = .95f;
+    e->push(manual); check(.2f+.6f+.6f+.4f,4);
+    e->push(midi(0x90,64)); check(.95f+.2f+.6f+.6f+.4f,5);
+    e->push(midi(0x82,60)); check(.95f+.6f,2);
+
+    // A muted pedal release must stay muted even when the hand replays that same pitch.
+    bank = organ(true); c.couplerVolumes[0] = {true,0};
+    e->configure(&bank,c,48000,{1,0},.5f);
+    e->push(midi(0x92,60)); render(*e); assert(left.back()==0);
+    e->push(midi(0x82,60)); e->push(midi(0x90,60)); render(*e);
+    for (float sample : left) assert(std::abs(sample-.1f)<.00001f);
 }
 static void tuningTest() {
     auto bank = organ(); auto e = std::make_unique<Engine>(); auto c = config();
@@ -232,8 +444,8 @@ static void benchmark() {
               << " ms; callback budget 10.667 ms. This is the build machine, NOT the 2013 Mac.\n";
 }
 int main(int argc, char** argv) {
-    tests(); pedalBorrowTest(); tuningTest(); divisionVolumeTest(); queueTest(); waveTest(argc > 1 ? argv[1] : "/tmp/quiet-organ-test.wav");
+    tests(); layeredReleaseTest(); soundModelTest(); onDemandTest(); pedalCouplerTest(); pedalCouplerVolumeTest(); tuningTest(); divisionVolumeTest(); queueTest(); waveTest(argc > 1 ? argv[1] : "/tmp/quiet-organ-test.wav");
     std::cout << "PASS: routing, calibration, registrations, release, expression, overflow, voice limits,\n"
-                 "independent division volumes, 1000 audio rebuilds, MIDI parser, device fallback, concurrent queue, WAV bounds, RT allocations.\n";
+                 "independent division volumes, 1000 audio rebuilds, MIDI parser, device fallback, concurrent queue, WAV bounds, on-demand stops, RT allocations.\n";
     if (argc > 2) benchmark();
 }

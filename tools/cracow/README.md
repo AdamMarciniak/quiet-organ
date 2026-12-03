@@ -1,6 +1,6 @@
 # Cracow converter
 
-Scoped to Piotr Grabowski's Cracow, St. John Cantius v1.03 package (organ ID 697). The original RAR is required and is not included. This workflow imports 28 original stops: manuals I and II plus pedals, with one full release per pipe. The player adds independent pedal copies of the lower-manual stops at load time.
+Scoped to Piotr Grabowski's Cracow, St. John Cantius v1.03 package (organ ID 697). The original RAR is required and is not included. This workflow imports 28 original stops: manuals I and II plus pedals, with duration-selected recorded releases per pipe. The player adds independent pedal copies of the lower-manual stops at load time.
 
 Requirements: Python 3, C++17 compiler and a 7-Zip command-line executable (`7zz`). Run from the repository root. Replace `ARCHIVE` and `7zz` with your local paths. Working/output directories must have sufficient free space (about 4 GB for converted samples).
 

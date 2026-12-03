@@ -1,0 +1,39 @@
+<stopNames>
+  <stop label="Double Bass" pl="Kontrabas" art="@drawable/glass_violone" aliases="contrebasse|violone" />
+  <stop label="Sub Bass" pl="Subbas" art="@drawable/glass_subbass" aliases="soubasse|subasse|subbass" />
+  <stop label="Octave" pl="Oktawa" art="@drawable/glass_octave" aliases="octave|oktave" />
+  <stop label="Cello" pl="Wiolonczela" art="@drawable/glass_cello" aliases="violoncelle|cello" />
+  <stop label="Flute" pl="Flet" art="@drawable/glass_flute" aliases="flute" />
+  <stop label="Bombard" pl="Bombarda" art="@drawable/glass_trombone" aliases="bombarde" />
+  <stop label="Stopped Diapason" pl="Burdon" art="@drawable/glass_bourdon" aliases="bourdon" />
+  <stop label="Open Diapason" pl="Pryncypał otwarty" art="@drawable/glass_principal" aliases="montre" />
+  <stop label="Harmonic Flute" pl="Flet harmoniczny" art="@drawable/glass_flute" aliases="flute harmonique" />
+  <stop label="Viola da Gamba" pl="Viola da gamba" art="@drawable/glass_gamba" aliases="viole de gambe|gamba" />
+  <stop label="Principal" pl="Pryncypał" art="@drawable/glass_principal" aliases="prestant|prinzipal|prinzpal|principal" />
+  <stop label="Soft Flute" pl="Flet łagodny" art="@drawable/glass_recorder" aliases="flute douce" />
+  <stop label="Fifteenth" pl="Superoktawa" art="@drawable/glass_octave" aliases="doublette" />
+  <stop label="Cornet" pl="Kornet" art="@drawable/glass_cornet" aliases="cornet" />
+  <stop label="Full Mixture" pl="Mikstura pełna" art="@drawable/glass_mixture" aliases="plein jeu" />
+  <stop label="Trumpet" pl="Trąbka" art="@drawable/glass_trumpet" aliases="trompette|trompete|trumpet" />
+  <stop label="Clarion" pl="Trąbka wysoka" art="@drawable/glass_clairon" aliases="clairon" />
+  <stop label="Night Horn" pl="Róg nocny" art="@drawable/glass_gedackt" aliases="cor de nuit|nachthorn" />
+  <stop label="Salicional" pl="Salicjonał" art="@drawable/glass_salicional" aliases="salicional" />
+  <stop label="Sea Wave" pl="Fala morska" art="@drawable/glass_tremulant" aliases="unda maris" />
+  <stop label="Clarinet" pl="Klarnet" art="@drawable/glass_clarinet" aliases="clarinette|clarinet" />
+  <stop label="Sweet String" pl="Dolce" art="@drawable/glass_viola" aliases="dolce" />
+  <stop label="Twelfth" pl="Kwinta" art="@drawable/glass_flute" aliases="nazard|nasard" />
+  <stop label="Harmonic Piccolo" pl="Pikolo harmoniczne" art="@drawable/glass_piccolo" aliases="octavin" />
+  <stop label="Seventeenth" pl="Tercja" art="@drawable/glass_flute" aliases="tierce" />
+  <stop label="Crumhorn" pl="Krzywuła" art="@drawable/glass_cromorne" aliases="cromorne|krumhorn" />
+  <stop label="Stopped Bass" pl="Bas kryty" art="@drawable/glass_gedackt" aliases="gedacktbass" />
+  <stop label="Choral Bass" pl="Chorałbas" art="@drawable/glass_principal" aliases="choralbas|choralbass" />
+  <stop label="Mixture" pl="Mikstura" art="@drawable/glass_mixture" aliases="mixtur|mixture" />
+  <stop label="Stopped Flute" pl="Flet kryty" art="@drawable/glass_gedackt" aliases="gedackt" />
+  <stop label="Quint Flute" pl="Kwintadena" art="@drawable/glass_bourdon" aliases="quintaton" />
+  <stop label="Chimney Flute" pl="Flet rurkowy" art="@drawable/glass_chimney" aliases="rohrflote" />
+  <stop label="Quint" pl="Kwinta" art="@drawable/glass_principal" aliases="quinte" />
+  <stop label="Whistle Flute" pl="Flet gwizdkowy" art="@drawable/glass_piccolo" aliases="sifflote" />
+  <stop label="Chorus Mixture" pl="Mikstura chórowa" art="@drawable/glass_mixture" aliases="fourniture" />
+  <stop label="Sharp Mixture" pl="Cymbel" art="@drawable/glass_cymbal" aliases="cymbale" />
+  <stop label="Oboe" pl="Obój" art="@drawable/glass_oboe" aliases="hautbois|oboe" />
+</stopNames>

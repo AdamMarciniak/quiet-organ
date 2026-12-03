@@ -26,6 +26,8 @@ for st in x['Stop']:
   assert samples[a['SampleID']]['Pitch_SpecificationMethodCode']=='1'
   assert p['Pitch_Tempered_BaseTuningSchemeCode'] in ['1','3']
   pipe={'note':int(p['NormalMIDINoteNumber']),'attack':use(a['SampleID']),'release':use(r['SampleID']),'gain':10**(float(l['AmpLvl_LevelAdjustDecibels'])/20),'releaseFadeMs':float(r['ReleaseCrossfadeLengthMs'])}
+  variants=sorted(releases[l['LayerID']],key=lambda item:float(item['ReleaseSelCriteria_LatestKeyReleaseTimeMs']))
+  pipe['releases']=[{'sample':use(item['SampleID']),'maxMs':round(float(item['ReleaseSelCriteria_LatestKeyReleaseTimeMs'])),'fadeMs':round(float(item['ReleaseCrossfadeLengthMs']))} for item in variants[:-1]]
   pipe['_harmonic']=float(p['Pitch_Tempered_RankBasePitch64ftHarmonicNum']);pipe['_cents']=float(p.get('Pitch_Tempered_BaseTuningDeviation',0));pipes.append(pipe)
  s=sw[st['ControllingSwitchID']];img=inst[s['Disp_ImageSetInstanceID']]['ImageSetID'];images={i['ImageIndexWithinSet']:base+i['BitmapFilename'] for i in x['ImageSetElement'] if i['ImageSetID']==img}
  off=images[s['Disp_ImageSetIndexDisengaged']];on=images[s['Disp_ImageSetIndexEngaged']];files|={off,on}

@@ -68,6 +68,12 @@ Sample loadWave(const std::string& path, size_t maximumPCMBytes) {
     Sample sample; sample.rate = rate; sample.loopStart = loopStart; sample.loopEnd = loopEnd;
     sample.pcm.resize(frames * 2);
     file.clear(); file.seekg(std::streamoff(dataOffset));
+#if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+    if (format == 1 && bits == 16 && channels == 2) {
+        if (!file.read(reinterpret_cast<char*>(sample.pcm.data()), dataSize)) fail("Truncated audio");
+        return sample;
+    }
+#endif
     // Convert in small chunks. Peak import memory is PCM storage plus this bounded buffer.
     std::array<uint8_t, 32768> buffer{};
     size_t done = 0;

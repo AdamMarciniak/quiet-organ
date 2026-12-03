@@ -14,18 +14,17 @@ INSTALL ON YOUR MAC
    Learn the expression pedal by moving it. Close Advanced when finished.
 
 The application contains Intel x86_64 and Apple Silicon arm64 executables.
-Its minimum deployment target is macOS 12.0, including Monterey 12.7.4.
+The Intel build targets macOS 10.15 and later, including Monterey 12.7.4.
 The Intel build has been compiled and inspected; it has not yet been run on
 the late-2013 MacBook Pro.
 
 PLAYING
 
-LOWER KEYBOARD SOUNDS ON PEDALS
-In the Pedals section, the extra buttons prefixed "Lower:" let you choose
-lower-keyboard sounds independently for the pedalboard. They need not be
-selected on the lower keyboard. You can combine them with normal pedal stops.
-They use the Pedals volume slider and save with stop registrations and on quit.
-No additional sample memory is needed: they share the loaded sample bank.
+PEDAL COUPLERS
+Use Swell to Pedal for upper-manual stops or Great to Pedal for lower-manual
+stops. Both can be on together. Each follows the manual's active stops and
+volume. The pedal division's own stops still play. Couplers save with memories
+and the current session.
 
 MAC KEYBOARD TESTING
 Enable "Play with Mac keyboard", select Lower / Upper / Pedals and an octave.
@@ -48,9 +47,10 @@ Select stops (blue = on). Each keyboard has its own volume slider:
   Lower / Upper / Pedals: 0% = muted, 100% = original division level.
   Volume: overall output level, applied together with the expression pedal.
 Keyboard levels are smoothed to reduce clicks and saved automatically.
-They remain independent of expression and of stop-registration memories.
-Eight stop memories are available per organ: choose Memory 1–8 and Save stops;
-use Recall to restore it. Silence clears all sounding notes.
+Quiet Organ resumes your last organ, selected memory, stops and settings at launch.
+Choose Memory 1–8 and Save settings to store a separate setup for this organ.
+Recall restores its stops, mix, voicing, keyboard, MIDI and audio preferences.
+Older stop-only memories still recall their saved stops. Silence clears all sounding notes.
 
 Default MIDI channels, before learning: lower 1, upper 2, pedals 3.
 Default expression input: CC 11. Learning binds the actual source and channel.
