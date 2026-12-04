@@ -69,7 +69,11 @@ Recordings, graphics, original definitions and manuals remain the property of th
 
 ## Local Wi-Fi transfer
 
-Pack your private app/sample folder into a ZIP, then run:
+Open **Settings → Console → Wi-Fi organ transfer…** on both Macs. On the Mac with the samples, click **Start sharing**. Keep its lid open. Quiet Organ lists playable libraries saved in its picker, in the adjacent `Organs` folder, or under `~/Music/Quiet Organ/Organs`.
+
+On the receiving Mac, select the sharing Mac or type the address and port displayed on it. Enter its six-digit code and click **Connect**. Choose an organ and **Download and install**. When it finishes, select the organ in the normal picker. The app verifies each file and installs into your Music folder without switching the instrument you are playing. Retrying an interrupted download reuses completed files. Sharing is off at startup and stops when you quit or choose **Stop sharing**. Use this feature on a trusted local network.
+
+For a browser download, you can also pack your private app/sample folder into a ZIP, then run:
 
 ```sh
 python3 scripts/lan-transfer.py /path/to/Quiet-Organ-Transfer.zip --bind 192.168.1.10

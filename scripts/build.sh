@@ -11,7 +11,7 @@ clang++ -std=c++17 -O3 -DNDEBUG -fobjc-arc -Wall -Wextra \
   -mmacosx-version-min=10.15 -arch x86_64 -arch arm64 \
   "$project_dir/src/engine.cpp" "$project_dir/src/wave.cpp" \
   "$project_dir/src/manifest.mm" "$project_dir/src/main.mm" "$project_dir/src/TabletServer.mm" "$project_dir/src/StopNames.mm" "$project_dir/src/Localization.mm" \
-  "$project_dir/src/OrganUpdater.mm" "$project_dir/src/PerformanceLog.mm" -framework Security -F"$sparkle" -framework Sparkle -Wl,-rpath,@executable_path/../Frameworks \
+  "$project_dir/src/LibraryWire.mm" "$project_dir/src/LibraryTransfer.mm" "$project_dir/src/OrganUpdater.mm" "$project_dir/src/PerformanceLog.mm" -framework Security -F"$sparkle" -framework Sparkle -Wl,-rpath,@executable_path/../Frameworks \
   -framework QuartzCore -framework Network -framework AppKit -framework AudioUnit -framework CoreAudio -framework CoreMIDI -weak_framework UniformTypeIdentifiers \
   -o "$app_dir/Contents/MacOS/QuietOrgan"
 cat > "$app_dir/Contents/Info.plist" <<'PLIST'
@@ -23,8 +23,8 @@ cat > "$app_dir/Contents/Info.plist" <<'PLIST'
   <key>CFBundleName</key><string>Quiet Organ</string>
   <key>CFBundleDisplayName</key><string>Quiet Organ</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.2.9</string>
-  <key>CFBundleVersion</key><string>16</string>
+  <key>CFBundleShortVersionString</key><string>0.2.10</string>
+  <key>CFBundleVersion</key><string>17</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleLocalizations</key><array><string>en</string><string>pl</string></array>
   <key>LSMinimumSystemVersion</key><string>10.15</string>
@@ -37,8 +37,8 @@ cat > "$app_dir/Contents/Info.plist" <<'PLIST'
   <key>SUEnableAutomaticChecks</key><false/>
   <key>SUAllowsAutomaticUpdates</key><false/>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
-  <key>NSBonjourServices</key><array><string>_quietorgan._tcp</string></array>
-  <key>NSLocalNetworkUsageDescription</key><string>Quiet Organ connects to your tablet and can send performance readings to your paired Mac on the local network.</string>
+  <key>NSBonjourServices</key><array><string>_quietorgan._tcp</string><string>_qo-library._tcp</string></array>
+  <key>NSLocalNetworkUsageDescription</key><string>Quiet Organ transfers organ libraries between your Macs, connects to your tablet, and can send performance readings on your local network.</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict></plist>

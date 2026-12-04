@@ -4,6 +4,7 @@
 #import "TabletServer.h"
 #import "StopNames.h"
 #import "OrganUpdater.h"
+#import "LibraryTransfer.h"
 #import "PerformanceLog.h"
 #include <ifaddrs.h>
 #include <arpa/inet.h>
@@ -482,6 +483,7 @@ static std::array<uint64_t, 2> stopsFromIDs(const Organ& organ, NSArray* ids) {
     NSMutableArray* _library;
     TabletServer* _tablet;
     OrganUpdater* _updater;
+    LibraryTransfer* _libraryTransfer;
     NSButton* _tabletLight;
     NSPopover* _statusPopover;
     NSTextField* _statusDetail;
@@ -723,6 +725,14 @@ static std::array<uint64_t, 2> stopsFromIDs(const Organ& organ, NSArray* ids) {
     [appMenu insertItemWithTitle:QOL(@"Tablet Remote…") action:@selector(tabletSettings:) keyEquivalent:@"" atIndex:0].target = self;
     _tablet = [TabletServer new];
     __weak OrganApp* owner = self;
+    _libraryTransfer = [[LibraryTransfer alloc] initWithOrganDirectory:[self installedOrganDirectory]];
+    _libraryTransfer.libraryPaths = ^{ return [owner shareableOrganPaths]; };
+    _libraryTransfer.installed = ^(NSString* path, NSString* name) {
+        OrganApp* app=owner; if(!app)return;
+        [app registerLibraryPath:path name:name]; [app rebuildOrganPicker]; [app save];
+    };
+    [appMenu insertItemWithTitle:QOL(@"Wi-Fi organ transfer…") action:@selector(showLibraryTransfer:) keyEquivalent:@"" atIndex:0].target=self;
+    [self recoverInstalledOrgans];
     _tablet.statusChanged = ^{ [owner updateTabletLight]; };
     _tablet.snapshot = ^{ return [owner tabletSnapshot]; };
     _tablet.busy = ^BOOL{ OrganApp* app = owner; return !app || app->_loading; };
@@ -789,6 +799,7 @@ static std::array<uint64_t, 2> stopsFromIDs(const Organ& organ, NSArray* ids) {
     language.accessibilityLabel = QOL(@"Language");
     language.target = self; language.action = @selector(changeLanguage:);
     [_consoleSettings addSubview:language];
+    [_consoleSettings addSubview:button(QOL(@"Wi-Fi organ transfer…"),NSMakeRect(410,151,255,32),self,@selector(showLibraryTransfer:))];
     [_consoleSettings addSubview:label(QOL(@"Drag either arc to adjust    ·    Click the center to switch a stop"),NSMakeRect(24,266,630,23),13)];
     _expressionLabel = label(QOL(@"Volume"),NSMakeRect(NSWidth(view.bounds)-440,NSHeight(view.bounds)-36,100,24),13);
     _expressionLabel.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin; [view addSubview:_expressionLabel];
@@ -881,6 +892,8 @@ static std::array<uint64_t, 2> stopsFromIDs(const Organ& organ, NSArray* ids) {
         [self startLogging:profile];
     }
     [self loadOrgan:_organPath];
+    if ([NSProcessInfo.processInfo.arguments containsObject:@"--share-organs"])
+        dispatch_async(dispatch_get_main_queue(), ^{ [self->_libraryTransfer show]; [self->_libraryTransfer beginSharing]; });
     if ([NSProcessInfo.processInfo.arguments containsObject:@"--settings"])
         dispatch_async(dispatch_get_main_queue(), ^{ [self showAdvanced:nil]; });
 }
@@ -1726,7 +1739,7 @@ static NSString* coupledLevelName(NSInteger division) {
 - (void)front:(id)sender { (void)sender; [_window makeKeyAndOrderFront:nil]; [NSApp activateIgnoringOtherApps:YES]; }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication*)app { (void)app; return YES; }
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication*)sender {
-    (void)sender; [_performanceLog stop]; [self save]; [self stopAudio]; if (_port) MIDIPortDispose(_port); if (_client) MIDIClientDispose(_client);
+    (void)sender; [_libraryTransfer stop]; [_performanceLog stop]; [self save]; [self stopAudio]; if (_port) MIDIPortDispose(_port); if (_client) MIDIClientDispose(_client);
     _port = _client = 0; return NSTerminateNow;
 }
 - (void)updatePerformance:(NSTimer*)timer {
@@ -2037,6 +2050,40 @@ static NSString* coupledLevelName(NSInteger division) {
         [NSApp terminate:nil];
     }];
 }
+- (NSString*)installedOrganDirectory {
+    if(testStateDirectory)return [testStateDirectory stringByAppendingPathComponent:@"Organs"];
+    NSURL* music=[NSFileManager.defaultManager URLsForDirectory:NSMusicDirectory inDomains:NSUserDomainMask].firstObject;
+    return [music.path stringByAppendingPathComponent:@"Quiet Organ/Organs"];
+}
+- (NSArray<NSString*>*)manifestsUnder:(NSString*)root {
+    NSFileManager* fm=NSFileManager.defaultManager; NSMutableArray* result=[NSMutableArray array];
+    for(NSString* name in [fm contentsOfDirectoryAtPath:root error:nil]){
+        if([name hasPrefix:@"."])continue;
+        NSString* p=[[root stringByAppendingPathComponent:name] stringByAppendingPathComponent:@"organ.json"];
+        if([fm fileExistsAtPath:p])[result addObject:p];
+    } return result;
+}
+- (NSArray<NSString*>*)shareableOrganPaths {
+    NSMutableOrderedSet* paths=[NSMutableOrderedSet orderedSetWithArray:[_library valueForKey:@"path"]];
+    NSString* beside=[NSBundle.mainBundle.bundlePath.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"Organs"];
+    [paths addObjectsFromArray:[self manifestsUnder:beside]];
+    [paths addObjectsFromArray:[self manifestsUnder:[self installedOrganDirectory]]];
+    return paths.array;
+}
+- (void)registerLibraryPath:(NSString*)path name:(NSString*)name {
+    for(NSDictionary* entry in _library)if([entry[@"path"] isEqual:path])return;
+    [_library addObject:@{@"path":path,@"name":name}];
+}
+- (void)recoverInstalledOrgans {
+    for(NSString* path in [self manifestsUnder:[self installedOrganDirectory]]){
+        NSString* marker=[path.stringByDeletingLastPathComponent stringByAppendingPathComponent:@".quiet-organ-transfer"];
+        if(![NSFileManager.defaultManager fileExistsAtPath:marker] || [[_library valueForKey:@"path"] containsObject:path])continue;
+        NSData* data=[NSData dataWithContentsOfFile:path options:NSDataReadingMappedIfSafe error:nil];
+        id m=data && data.length<=64*1024*1024?[NSJSONSerialization JSONObjectWithData:data options:0 error:nil]:nil;
+        if([m isKindOfClass:NSDictionary.class] && stringValue(m[@"name"]).length)[self registerLibraryPath:path name:m[@"name"]];
+    }
+}
+- (void)showLibraryTransfer:(id)sender {(void)sender;[_libraryTransfer show];}
 - (void)checkForUpdates:(NSButton*)sender {
     if (!_updater) _updater = [OrganUpdater new];
     [_updater checkFromButton:sender];
