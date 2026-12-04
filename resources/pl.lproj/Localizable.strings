@@ -300,3 +300,23 @@
 "Plain stops" = "Proste przyciski";
 "Supplied artwork" = "Grafika instrumentu";
 "Glass Stops" = "Głosy szklane";
+
+"Setup MIDI" = "Konfiguracja MIDI";
+"Step %ld of 7" = "Krok %ld z 7";
+"Hit the lowest key on the Great." = "Naciśnij najniższy klawisz manuału I.";
+"Hit the highest key on the Great." = "Naciśnij najwyższy klawisz manuału I.";
+"Hit the lowest key on the Swell." = "Naciśnij najniższy klawisz manuału II.";
+"Hit the highest key on the Swell." = "Naciśnij najwyższy klawisz manuału II.";
+"Hit the lowest key on the Pedals." = "Naciśnij najniższy klawisz klawiatury pedałowej.";
+"Hit the highest key on the Pedals." = "Naciśnij najwyższy klawisz klawiatury pedałowej.";
+"Move the expression pedal." = "Porusz pedałem ekspresji.";
+"Move only the pedal you use to control volume." = "Porusz tylko pedałem, którym regulujesz głośność.";
+"MIDI setup complete." = "Konfiguracja MIDI zakończona.";
+"Click Done to save and return to the organ." = "Kliknij Gotowe, aby zapisać ustawienia i wrócić do organów.";
+"Use the same keyboard and MIDI channel as the lowest key." = "Użyj tej samej klawiatury i tego samego kanału MIDI co dla najniższego klawisza.";
+"Choose a key above the lowest key." = "Naciśnij klawisz wyższy od najniższego.";
+"This range exceeds MIDI note 127. Cancel and lower the target note in Organ & MIDI." = "Zakres przekracza nutę MIDI 127. Anuluj i obniż najniższą nutę w zakładce Organy i MIDI.";
+"MIDI Setup" = "Konfiguracja MIDI";
+"Next" = "Dalej";
+"Plug your MIDI keyboard into your laptop." = "Podłącz klawiaturę MIDI do laptopa.";
+"Click Next when you’re ready." = "Gdy wszystko będzie gotowe, kliknij Dalej.";

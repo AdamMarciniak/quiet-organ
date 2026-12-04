@@ -444,7 +444,10 @@ static void midiRead(const MIDIPacketList* packets, void*, void* connection) {
             Event event;
             if ((status & 0xf0) == 0x90 && b) event.inputHostTime = mach_absolute_time();
             event.type = EventType::Midi; event.source = source->uid; event.status = status; event.a = a; event.b = b;
-            if (bridge->learn.load(std::memory_order_relaxed)) bridge->learning.push(event);
+            if (bridge->learn.load(std::memory_order_relaxed)) {
+                event.inputHostTime = mach_absolute_time();
+                bridge->learning.push(event);
+            }
             else if (bridge->accepting.load(std::memory_order_relaxed)) bridge->engine->push(event);
         });
         packet = MIDIPacketNext(packet);
@@ -520,7 +523,16 @@ static std::array<uint64_t, 2> stopsFromIDs(const Organ& organ, NSArray* ids) {
     NSTextField* _voiceStats;
     NSTextField* _latencyStats;
     NSTextField* _status;
-    NSTextField* _learnStatus;
+    BOOL _hasCompletedMidiSetup;
+    NSButton* _midiSetupShortcut;
+    NSPanel* _midiSetup;
+    NSTextField* _setupProgress;
+    NSTextField* _setupPrompt;
+    NSTextField* _setupHint;
+    NSButton* _setupAction;
+    std::array<Route, 3> _setupRoutes;
+    Event _setupPedal;
+    uint64_t _promptStarted;
     NSTextField* _diagnostics;
     NSScrollView* _scroll;
     NSView* _organLoadingView;
@@ -573,7 +585,7 @@ static std::array<uint64_t, 2> stopsFromIDs(const Organ& organ, NSArray* ids) {
     NSInteger _computerDivisionIndex, _computerOctaveIndex;
     bool _computerEnabled;
     Calibration _calibration;
-    NSInteger _learningRoute;
+    NSUInteger _setupDivision;
 }
 - (void)loadOrgan:(NSString*)path;
 - (void)save;
@@ -586,7 +598,7 @@ static std::array<uint64_t, 2> stopsFromIDs(const Organ& organ, NSArray* ids) {
     if ((self = [super init])) {
         _engine = std::make_unique<Engine>(); _audio.engine = _engine.get(); _midi.engine = _engine.get();
         _pressedKeys.fill(0); _computerEnabled = false; _computerOctaveIndex = 1;
-        _master = .12; _savedExpression = 1; _restoreExpression = true; _stops = {5, 0}; _learningRoute = -1;
+        _master = .12; _savedExpression = 1; _restoreExpression = true; _stops = {5, 0};
         _configuration.routes[0] = {0, 0, 36, 96, 36, 0, true};
         _configuration.routes[1] = {0, 1, 36, 96, 36, 1, true};
         _configuration.routes[2] = {0, 2, 36, 67, 36, 2, true};
@@ -619,6 +631,7 @@ static std::array<uint64_t, 2> stopsFromIDs(const Organ& organ, NSArray* ids) {
         if ([[NSFileManager defaultManager] fileExistsAtPath:_settingsPath]) _lastError = @"Settings could not be read; defaults loaded.";
         return;
     }
+    _hasCompletedMidiSetup = numeric(root[@"hasCompletedMidiSetup"], 0) != 0;
     _hasSavedOrgan = [root[@"lastOrganPath"] isKindOfClass:NSString.class];
     _organPath = stringValue(root[@"lastOrganPath"]);
     _organStates = [dictionaryValue(root[@"organs"]) mutableCopy];
@@ -720,6 +733,7 @@ static std::array<uint64_t, 2> stopsFromIDs(const Organ& organ, NSArray* ids) {
     [_tablet publish];
     [self captureExpression]; [self storeCurrent];
     NSMutableDictionary* root = [[self preferences] mutableCopy];
+    root[@"hasCompletedMidiSetup"] = @(_hasCompletedMidiSetup);
     [root addEntriesFromDictionary:@{@"organs":_organStates, @"organDefaults":_organDefaults, @"library":_library, @"lastOrganPath":_organPath}];
     NSError* error = nil;
     NSData* data = [NSJSONSerialization dataWithJSONObject:root options:NSJSONWritingPrettyPrinted | NSJSONWritingSortedKeys error:&error];
@@ -779,6 +793,20 @@ static std::array<uint64_t, 2> stopsFromIDs(const Organ& organ, NSArray* ids) {
     [_consoleSettings addSubview:button(QOL(@"Silence"),NSMakeRect(348,320,130,32),self,@selector(panic:))];
     NSButton* settingsButton = button(QOL(@"Settings…"),NSMakeRect(NSWidth(view.bounds)-128,11,112,32),self,@selector(showAdvanced:));
     settingsButton.autoresizingMask = NSViewMinXMargin; [view addSubview:settingsButton];
+    _midiSetupShortcut = button(QOL(@"MIDI Setup"),NSMakeRect(NSMinX(settingsButton.frame)-154,11,150,32),self,@selector(openMidiSetupFromConsole:));
+    _midiSetupShortcut.autoresizingMask = NSViewMinXMargin;
+    NSImage* keys = [NSImage imageWithSize:NSMakeSize(20,14) flipped:NO drawingHandler:^BOOL(NSRect rect) {
+        [NSColor.blackColor set];
+        NSFrameRect(NSInsetRect(rect,0,1));
+        for (int x = 5; x < 20; x += 5) NSRectFill(NSMakeRect(x,1,1,12));
+        for (int x : {5,10}) NSRectFill(NSMakeRect(x-1,6,3,7));
+        return YES;
+    }];
+    [keys setTemplate:YES];
+    _midiSetupShortcut.image = keys;
+    _midiSetupShortcut.imagePosition = NSImageLeading;
+    _midiSetupShortcut.hidden = _hasCompletedMidiSetup;
+    [view addSubview:_midiSetupShortcut];
     NSMutableArray* couplers = [NSMutableArray array];
     for (NSString* name in @[QOL(@"Swell to Pedal"), QOL(@"Great to Pedal")]) {
         NSInteger row = couplers.count;
@@ -1165,7 +1193,7 @@ static std::array<uint64_t, 2> stopsFromIDs(const Organ& organ, NSArray* ids) {
     _loadingStops = false; _choosingMemory = NO;
     _pendingMemory = nil; _recalledCouplers = nil; _pendingTremSource = nil;
     if (_organ) [self save];
-    [self stopAudio]; _midi.learn.store(false); _learningRoute = -1;
+    [self cancelMidiSetup:nil]; [self stopAudio];
     _loading = true; _status.stringValue = @""; [self showOrganLoadingView]; [self syncStopControls];
     _sampleBytes = 0;
     _organ.reset(); // Unload before loading another large organ: bounded peak sample RAM.
@@ -1754,7 +1782,7 @@ static NSString* coupledLevelName(NSInteger division) {
             _sampleBytes / bytesPerGiB,_engine->activeVoices(),_configuration.voiceLimit,_engine->droppedEvents(),_engine->clippedSamples(),_engine->stolenVoices(),_rate];
     }
 }
-- (void)willSleep:(id)sender { (void)sender; _sleeping = true; [self save]; [self stopAudio]; _midi.learn.store(false); _learningRoute = -1; }
+- (void)willSleep:(id)sender { (void)sender; _sleeping = true; [self save]; [self cancelMidiSetup:nil]; [self stopAudio]; }
 - (void)didWake:(id)sender { (void)sender; _sleeping = false; _preferredRetryAfter = 0; _midi.dirty.store(true); [self tick:nil]; [self front:nil]; }
 - (void)front:(id)sender { (void)sender; [_window makeKeyAndOrderFront:nil]; [NSApp activateIgnoringOtherApps:YES]; }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication*)app { (void)app; return YES; }
@@ -2135,18 +2163,23 @@ static NSString* coupledLevelName(NSInteger division) {
         [_bufferPicker selectItemAtIndex:_requestedFrames==256 ? 1 : _requestedFrames==512 ? 2 : 0];
         _bufferPicker.target=self; _bufferPicker.action=@selector(changeBuffer:); [v addSubview:_bufferPicker];
         [v addSubview:label(QOL(@"If unavailable, use built-in audio; reconnect automatically when it returns."),NSMakeRect(24,490,650,26),13)];
-        NSMutableArray* targets = [NSMutableArray array]; NSArray* names = @[QOL(@"Lower keyboard"),QOL(@"Upper keyboard"),QOL(@"Pedalboard")];
-        for (int i = 0; i < 3; ++i) {
-            CGFloat y = 432-i*48;
-            NSButton* b = button([QOL(@"Learn ") stringByAppendingString:names[i]],NSMakeRect(24,y,250,32),self,@selector(beginLearn:)); b.tag = i; [v addSubview:b];
-            [v addSubview:label(QOL(@"Lowest organ MIDI note"),NSMakeRect(300,y+4,220,25),14)];
-            NSTextField* input = [[NSTextField alloc] initWithFrame:NSMakeRect(550,y+3,70,28)]; input.integerValue = _configuration.routes[i].targetLow; [v addSubview:input]; [targets addObject:input];
+        [_consoleSettings addSubview:[self setupMidiButton:NSMakeRect(24,66,642,60)]];
+        [v addSubview:[self setupMidiButton:NSMakeRect(24,412,642,60)]];
+        [v addSubview:label(QOL(@"Lowest organ MIDI note"),NSMakeRect(24,362,500,26),16)];
+        NSMutableArray* targets = [NSMutableArray array];
+        for (NSString* division in @[QOL(@"Great"), QOL(@"Swell"), QOL(@"Pedals")]) {
+            NSUInteger i = targets.count;
+            CGFloat x = 24 + 214*i;
+            [v addSubview:label(division,NSMakeRect(x,318,108,25),14)];
+            NSTextField* input = [[NSTextField alloc] initWithFrame:NSMakeRect(x+110,318,70,26)];
+            NSNumberFormatter* format = [NSNumberFormatter new];
+            format.allowsFloats = NO; format.minimum = @0; format.maximum = @127;
+            input.formatter = format;
+            input.integerValue = _configuration.routes[i].targetLow;
+            input.accessibilityLabel = [NSString stringWithFormat:@"%@ · %@", division, QOL(@"Lowest organ MIDI note")];
+            [v addSubview:input]; [targets addObject:input];
         }
         _targetNotes = targets;
-        NSButton* expression = button(QOL(@"Learn expression pedal"),NSMakeRect(24,284,250,32),self,@selector(beginLearn:)); expression.tag = 3; [v addSubview:expression];
-        [v addSubview:button(QOL(@"Cancel learning"),NSMakeRect(300,284,180,32),self,@selector(cancelLearn:))];
-        _learnStatus = label(QOL(@"Learn each keyboard: press its lowest key, then its highest key.\nExpression: move only the volume pedal. The first CC received is learned."),NSMakeRect(24,206,650,66),14);
-        _learnStatus.maximumNumberOfLines = 3; [v addSubview:_learnStatus];
         _login = [NSButton checkboxWithTitle:QOL(@"Open automatically after login") target:self action:@selector(toggleLogin:)]; _login.frame = NSMakeRect(24,158,400,30); [v addSubview:_login];
         [v addSubview:label(QOL(@"Stop artwork"),NSMakeRect(24,125,130,25),14)];
         _artworkPicker = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(155,122,275,30)];
@@ -2183,15 +2216,99 @@ static NSString* coupledLevelName(NSInteger division) {
     _lastError=nil; [self stopAudio]; [self save]; [self tick:nil];
 }
 - (void)selectOutput:(id)sender { (void)sender; _preferredUID = _audioPicker.selectedItem.representedObject; _preferredRetryAfter = 0; [self save]; [self tick:nil]; }
-- (void)beginLearn:(NSButton*)sender {
-    _learningRoute = sender.tag; _calibration = {};
-    Event ignored; while (_midi.learning.pop(ignored)) {}
-    _midi.learn.store(true); _engine->push(Event{});
-    _learnStatus.stringValue = sender.tag == 3 ? QOL(@"Move the expression pedal now.") : QOL(@"Press the LOWEST key on this keyboard.");
+- (NSButton*)setupMidiButton:(NSRect)frame {
+    NSButton* setup = button(QOL(@"Setup MIDI"),frame,self,@selector(beginMidiSetup:));
+    setup.bezelStyle = NSBezelStyleRegularSquare;
+    setup.font = [NSFont boldSystemFontOfSize:22];
+    return setup;
 }
-- (void)cancelLearn:(id)sender { (void)sender; _midi.learn.store(false); _learningRoute = -1; _learnStatus.stringValue = QOL(@"Learning cancelled. Existing mappings retained."); }
+- (void)openMidiSetupFromConsole:(id)sender {
+    [self showAdvanced:sender];
+    [self beginMidiSetup:sender];
+}
+- (void)beginMidiSetup:(id)sender {
+    if (_midiSetup || ![_advanced makeFirstResponder:nil]) return;
+    _setupDivision = 0;
+    _calibration = {};
+    _setupPedal = {};
+    for (NSUInteger i = 0; i < _setupRoutes.size(); ++i)
+        _setupRoutes[i].targetLow = _targetNotes[i].integerValue;
+
+    _midiSetup = [[NSPanel alloc] initWithContentRect:NSMakeRect(0,0,540,228)
+        styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
+    _midiSetup.title = QOL(@"Setup MIDI");
+    NSView* view = _midiSetup.contentView;
+    _setupProgress = label(@"",NSMakeRect(28,177,484,22),14);
+    _setupProgress.textColor = NSColor.secondaryLabelColor;
+    [view addSubview:_setupProgress];
+    _setupPrompt = label(@"",NSMakeRect(28,100,484,68),24);
+    _setupPrompt.font = [NSFont boldSystemFontOfSize:24];
+    _setupPrompt.lineBreakMode = NSLineBreakByWordWrapping; _setupPrompt.maximumNumberOfLines = 2;
+    [view addSubview:_setupPrompt];
+    _setupHint = label(@"",NSMakeRect(28,59,484,39),14);
+    _setupHint.lineBreakMode = NSLineBreakByWordWrapping; _setupHint.maximumNumberOfLines = 2;
+    [view addSubview:_setupHint];
+    NSButton* cancel = button(QOL(@"Cancel"),NSMakeRect(22,15,110,32),self,@selector(cancelMidiSetup:));
+    cancel.keyEquivalent = @"\e"; [view addSubview:cancel];
+    _setupAction = button(QOL(@"Next"),NSMakeRect(408,15,110,32),self,@selector(startMidiLearning:));
+    _setupAction.keyEquivalent = @"\r"; [view addSubview:_setupAction];
+
+    _setupProgress.stringValue = QOL(@"Setup MIDI");
+    _setupPrompt.stringValue = QOL(@"Plug your MIDI keyboard into your laptop.");
+    _setupHint.stringValue = QOL(@"Click Next when you’re ready.");
+    [_advanced beginSheet:_midiSetup completionHandler:^(NSModalResponse result) {
+        if (result == NSModalResponseOK) {
+            [self->_advanced close];
+            [self front:nil];
+        }
+    }];
+}
+- (void)startMidiLearning:(id)sender {
+    if (!_midiSetup || _midi.learn.load()) return;
+    _setupAction.title = QOL(@"Done");
+    _setupAction.action = @selector(finishMidiSetup:);
+    [self showMidiPrompt];
+    _midi.learn.store(true);
+    _engine->push(Event{});
+}
+- (void)showMidiPrompt {
+    NSArray* prompts = @[QOL(@"Hit the lowest key on the Great."), QOL(@"Hit the highest key on the Great."),
+        QOL(@"Hit the lowest key on the Swell."), QOL(@"Hit the highest key on the Swell."),
+        QOL(@"Hit the lowest key on the Pedals."), QOL(@"Hit the highest key on the Pedals."),
+        QOL(@"Move the expression pedal."), QOL(@"MIDI setup complete.")];
+    NSUInteger step = _setupDivision < 3 ? 2*_setupDivision + _calibration.haveLow
+                                         : (_setupPedal.type == EventType::Midi ? 7 : 6);
+    _setupProgress.stringValue = step == 7 ? QOL(@"Setup MIDI") :
+        [NSString stringWithFormat:QOL(@"Step %ld of 7"), (long)step+1];
+    _setupPrompt.stringValue = prompts[step];
+    _setupHint.stringValue = step == 7 ? QOL(@"Click Done to save and return to the organ.") :
+        (step == 6 ? QOL(@"Move only the pedal you use to control volume.") : @"");
+    _setupAction.hidden = step != 7;
+    _promptStarted = mach_absolute_time();
+}
+- (void)endMidiSetup:(NSModalResponse)result {
+    _midi.learn.store(false);
+    [_advanced endSheet:_midiSetup returnCode:result];
+    _midiSetup = nil;
+}
+- (void)cancelMidiSetup:(id)sender {
+    if (_midiSetup) [self endMidiSetup:NSModalResponseCancel];
+}
+- (void)finishMidiSetup:(id)sender {
+    if (!_midiSetup || _setupPedal.type != EventType::Midi) return;
+    [self learnTick:nil]; // Include the latest pedal position before returning to playback.
+    [self stopAudio];
+    std::copy(_setupRoutes.begin(), _setupRoutes.end(), _configuration.routes.begin());
+    _configuration.expression = {_setupPedal.source, _setupPedal.status & 15, _setupPedal.a, -1};
+    _savedExpression = float(_setupPedal.b) / 127.f;
+    _restoreExpression = true;
+    _hasCompletedMidiSetup = YES;
+    _midiSetupShortcut.hidden = YES;
+    [self expressionChanged]; [self save]; [self tick:nil];
+    [self endMidiSetup:NSModalResponseOK];
+}
 - (void)windowWillClose:(NSNotification*)notification {
-    if (notification.object == _advanced) [self cancelLearn:nil];
+    if (notification.object == _advanced) [self cancelMidiSetup:nil];
     if (notification.object == _performance && !_performanceLog) {
         _audio.measure.store(false, std::memory_order_relaxed);
         [_performanceTimer invalidate];
@@ -2199,13 +2316,12 @@ static NSString* coupledLevelName(NSInteger division) {
     }
 }
 - (void)resetMappings:(id)sender {
-    (void)sender; [self cancelLearn:nil]; [self stopAudio];
+    (void)sender; [self cancelMidiSetup:nil]; [self stopAudio];
     for (int i = 0; i < 3; ++i) {
         _configuration.routes[i] = {0,uint8_t(i),36,uint8_t(i == 2 ? 67 : 96),36,uint8_t(i),true};
         _targetNotes[i].integerValue = 36;
     }
     _configuration.expression = {}; [self save]; [self tick:nil];
-    _learnStatus.stringValue = QOL(@"Defaults restored: lower channel 1, upper channel 2, pedals channel 3.\nExpression: CC 11 on any channel. Use Learn to bind your console.");
 }
 - (void)learnTick:(id)sender {
     if (_organ && !_sleeping && !_loading && !previewMode) {
@@ -2213,26 +2329,33 @@ static NSString* coupledLevelName(NSInteger division) {
         [self captureExpression];
         if (previous != _savedExpression) [self expressionChanged];
     }
-    (void)sender; if (_learningRoute < 0) return;
+    if (!_midi.learn.load()) return;
     Event e;
     for (int i = 0; i < 512 && _midi.learning.pop(e); ++i) {
-        if (_learningRoute == 3 && (e.status & 0xf0) == 0xb0 && e.a < 120) {
-            _configuration.expression = {e.source,e.status & 15,e.a,-1};
-            _learnStatus.stringValue = [NSString stringWithFormat:QOL(@"Expression learned: source %d, channel %d, CC %d."),e.source,(e.status&15)+1,e.a];
-        } else if (_learningRoute < 3 && (e.status & 0xf0) == 0x90 && e.b) {
-            NSInteger target = _targetNotes[_learningRoute].integerValue;
-            if (target < 0 || target > 127) { _learnStatus.stringValue = QOL(@"Lowest organ note must be 0–127."); continue; }
-            Route route;
-            if (!_calibration.capture(e.source,e.status&15,e.a,uint8_t(_learningRoute),uint8_t(target),route)) {
-                _learnStatus.stringValue = [NSString stringWithFormat:QOL(@"Lowest key: %d, channel %d. Now press the HIGHEST key\non the same keyboard. (Lowest organ note 36 is C.)"),_calibration.low,_calibration.channel+1]; continue;
+        if (_setupPedal.type == EventType::Midi) {
+            if (e.source == _setupPedal.source && e.status == _setupPedal.status && e.a == _setupPedal.a)
+                _setupPedal.b = e.b;
+            continue;
+        }
+        if (e.inputHostTime < _promptStarted) continue;
+        if (_setupDivision == _setupRoutes.size()) {
+            if ((e.status & 0xf0) != 0xb0 || e.a >= 120) continue;
+            _setupPedal = e;
+        } else {
+            if ((e.status & 0xf0) != 0x90 || !e.b) continue;
+            Route& route = _setupRoutes[_setupDivision];
+            bool waitingForHigh = _calibration.haveLow;
+            if (_calibration.capture(e.source, e.status & 15, e.a, _setupDivision, route.targetLow, route)) {
+                ++_setupDivision;
+            } else if (waitingForHigh) {
+                _setupHint.stringValue = e.source != _calibration.source || (e.status & 15) != _calibration.channel
+                    ? QOL(@"Use the same keyboard and MIDI channel as the lowest key.")
+                    : (e.a <= _calibration.low ? QOL(@"Choose a key above the lowest key.")
+                       : QOL(@"This range exceeds MIDI note 127. Cancel and lower the target note in Organ & MIDI."));
+                continue;
             }
-            _configuration.routes[_learningRoute] = route;
-            _learnStatus.stringValue = [NSString stringWithFormat:QOL(@"Learned source %d, channel %d, notes %d–%d → %d–%d."),route.source,route.channel+1,route.low,route.high,route.targetLow,route.targetLow+route.high-route.low];
-        } else continue;
-        BOOL wasExpression = _learningRoute == 3;
-        _midi.learn.store(false); _learningRoute = -1; [self stopAudio]; [self save]; [self tick:nil];
-        if (wasExpression) _engine->push(e);
-        break;
+        }
+        [self showMidiPrompt];
     }
 }
 - (void)changeStopArtwork:(NSPopUpButton*)sender {

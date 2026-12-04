@@ -19,7 +19,7 @@ The build produces a universal Intel/Apple Silicon app targeting macOS 10.15 or 
 
 ## Playing
 
-- Learn each USB MIDI keyboard/pedalboard by pressing its lowest and highest notes.
+- Click **MIDI Setup** beside **Settings** on the Mac console, plug in your MIDI keyboard, and click **Next**. Play the lowest and highest keys on Great, Swell and Pedals in turn. Move the expression pedal, then click **Done** to save and return to the organ. This hides the shortcut. You can run setup again from **Settings → Setup MIDI**.
 - Learn an expression pedal, select an audio output, and adjust separate lower, upper and pedal volume levels.
 - Large stop buttons, optional sample-set graphics, eight settings memories per organ and an organ picker.
 - On Quiet Organ Remote, tap the organ name at the top left to choose from the connected Mac’s organ library. The current organ is checked. The tablet shows loading progress and switches to the new stops when the Mac is ready.

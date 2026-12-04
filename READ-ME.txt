@@ -9,9 +9,10 @@ INSTALL ON YOUR MAC
 4. This build is locally signed, not Apple-notarized. On Monterey, if macOS
    reports an unidentified developer, Control-click the app in Finder, select
    Open, then confirm Open for this app. Do not disable Gatekeeper globally.
-5. Connect the MIDI organ. In Advanced, learn the lower keyboard, upper
-   keyboard, and pedalboard: press the lowest key, then the highest key.
-   Learn the expression pedal by moving it. Close Advanced when finished.
+5. Click MIDI Setup beside Settings. Plug your MIDI keyboard into your
+   laptop and click Next. Play the lowest and highest keys on Great, then
+   Swell, then Pedals as prompted. Move the expression pedal and click
+   Done to save and return to the organ.
 
 The application contains Intel x86_64 and Apple Silicon arm64 executables.
 The Intel build targets macOS 10.15 and later, including Monterey 12.7.4.
