@@ -164,6 +164,8 @@ static constexpr CGFloat consoleSliderHeight = 44;
     if (self.occupied) { [NSColor.labelColor setFill]; [dot fill]; }
 }
 @end
+enum class StopArtwork : int { Plain, Supplied, Glass };
+
 @interface StopButton : NSButton {
     NSPoint _origin;
     NSInteger _parameter;
@@ -172,6 +174,7 @@ static constexpr CGFloat consoleSliderHeight = 44;
     NSTextField* _tipText;
 }
 @property float levelDb, brightnessDb;
+@property(strong) NSImage* glassLens;
 @property(copy) void (^adjust)(NSInteger, float, bool);
 @end
 @implementation StopButton
@@ -186,7 +189,7 @@ static constexpr CGFloat consoleSliderHeight = 44;
     CGFloat radius = std::hypot(x,y);
     _dragging = NO;
     _parameter = -1;
-    if (radius <= 14 || _origin.y >= NSHeight(self.bounds)-20) _parameter = 0;
+    if (radius <= (self.glassLens ? 17 : 14) || _origin.y >= NSHeight(self.bounds)-20) _parameter = 0;
     else if (radius >= 17 && radius <= 29 && fabs(x) >= 4) _parameter = x < 0 ? 5 : 6;
 }
 - (void)showDragTip:(NSString*)text event:(NSEvent*)event {
@@ -268,13 +271,19 @@ static constexpr CGFloat consoleSliderHeight = 44;
         [NSColor.whiteColor setFill];
         [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(23*cos(theta)-2.9,23*sin(theta)-2.9,5.8,5.8)] fill];
     }
-    NSColor* blue = [NSColor colorWithSRGBRed:.14 green:.38 blue:.92 alpha:1];
-    NSBezierPath* face = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(-12.5,-12.5,25,25)];
-    [(on ? blue : [NSColor colorWithWhite:.95 alpha:1]) setFill]; [face fill];
-    NSString* state = on ? QOL(@"On") : QOL(@"Off");
-    NSDictionary* attrs = @{NSFontAttributeName:[NSFont boldSystemFontOfSize:5.5],NSForegroundColorAttributeName:on ? NSColor.whiteColor : NSColor.darkGrayColor};
-    NSSize size = [state sizeWithAttributes:attrs];
-    [state drawAtPoint:NSMakePoint(-size.width/2,-size.height/2) withAttributes:attrs];
+    if (self.glassLens) {
+        CGFloat side = self.glassLens.size.height;
+        [self.glassLens drawInRect:NSMakeRect(-17,-17,34,34) fromRect:NSMakeRect(on ? side : 0,0,side,side)
+                        operation:NSCompositingOperationSourceOver fraction:self.enabled ? 1 : .6 respectFlipped:YES hints:nil];
+    } else {
+        NSColor* blue = [NSColor colorWithSRGBRed:.14 green:.38 blue:.92 alpha:1];
+        NSBezierPath* face = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(-12.5,-12.5,25,25)];
+        [(on ? blue : [NSColor colorWithWhite:.95 alpha:1]) setFill]; [face fill];
+        NSString* state = on ? QOL(@"On") : QOL(@"Off");
+        NSDictionary* attrs = @{NSFontAttributeName:[NSFont boldSystemFontOfSize:5.5],NSForegroundColorAttributeName:on ? NSColor.whiteColor : NSColor.darkGrayColor};
+        NSSize size = [state sizeWithAttributes:attrs];
+        [state drawAtPoint:NSMakePoint(-size.width/2,-size.height/2) withAttributes:attrs];
+    }
     [NSGraphicsContext restoreGraphicsState];
     NSImage* graphic = on && self.alternateImage ? self.alternateImage : self.image;
     if (graphic) [graphic drawInRect:NSMakeRect(NSMaxX(self.bounds)-17,1,16,16) fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1 respectFlipped:YES hints:nil];
@@ -468,7 +477,7 @@ static std::array<uint64_t, 2> stopsFromIDs(const Organ& organ, NSArray* ids) {
     uint64_t _lastCallbacks;
     unsigned _stalled;
     NSTimeInterval _preferredRetryAfter;
-    bool _sleeping, _loading, _loadingStops, _graphics, _loadOnDemand, _stopsPending;
+    bool _sleeping, _loading, _loadingStops, _loadOnDemand, _stopsPending;
     std::array<uint64_t, 2> _stops, _playingStops;
     float _master;
     float _savedExpression;
@@ -543,7 +552,9 @@ static std::array<uint64_t, 2> stopsFromIDs(const Organ& organ, NSArray* ids) {
     NSTextField* _reverbLabel;
     NSArray<NSTextField*>* _divisionVolumeLabels;
     NSMutableArray<NSSlider*>* _divisionSliders;
-    NSButton* _graphicsCheckbox;
+    StopArtwork _artwork;
+    NSPopUpButton* _artworkPicker;
+    NSDictionary<NSString*,NSString*>* _artCatalog;
     NSDictionary* _pendingMemory;
     bool _hasSavedOrgan;
     float _lastReportedExpression;
@@ -581,6 +592,7 @@ static std::array<uint64_t, 2> stopsFromIDs(const Organ& organ, NSArray* ids) {
         _configuration.routes[2] = {0, 2, 36, 67, 36, 2, true};
         NSURL* stopNames = [NSBundle.mainBundle URLForResource:@"stop_names" withExtension:@"xml"];
         _stopNameCatalog = loadStopNames(stopNames);
+        _artCatalog = loadStopArtwork(stopNames);
         if (QOPolish()) _polishCatalog = loadStopNames(stopNames, YES);
         _originalStopNames = [NSUserDefaults.standardUserDefaults boolForKey:@"TabletUsesOriginalStopNames"];
         _organStates = [NSMutableDictionary dictionary]; _library = [NSMutableArray array];
@@ -638,7 +650,8 @@ static std::array<uint64_t, 2> stopsFromIDs(const Organ& organ, NSArray* ids) {
     _savedExpression = std::clamp(float(numeric(root[@"expressionLevel"], 1)), 0.f, 1.f);
     int frames = int(numeric(root[@"bufferFrames"],0));
     _requestedFrames = frames == 256 || frames == 512 ? frames : 0;
-    _graphics = numeric(root[@"showStopGraphics"], 0) != 0;
+    int legacy = numeric(root[@"showStopGraphics"], 0) != 0 ? int(StopArtwork::Supplied) : int(StopArtwork::Plain);
+    _artwork = StopArtwork(std::clamp(int(numeric(root[@"stopArtwork"], legacy)),0,2));
     _loadOnDemand = numeric(root[@"loadStopsOnDemand"], 0) != 0;
     NSArray* routes = arrayValue(root[@"routes"]);
     for (NSUInteger i = 0; i < std::min(routes.count, NSUInteger(3)); ++i) {
@@ -688,7 +701,7 @@ static std::array<uint64_t, 2> stopsFromIDs(const Organ& organ, NSArray* ids) {
     const auto& x = _configuration.expression;
     return @{@"computerKeys":@(_computerEnabled), @"computerDivision":@(_computerDivisionIndex), @"computerOctave":@(_computerOctaveIndex), @"version":@1, @"preferredOutputUID":_preferredUID,
         @"master":@(_master), @"reverb":@(_configuration.reverb), @"divisionVolumes":@[@(_configuration.divisionVolumes[0]),@(_configuration.divisionVolumes[1]),@(_configuration.divisionVolumes[2])],
-        @"couplerVolumes":[self couplerVolumeSnapshot], @"expressionLevel":@(_savedExpression), @"showStopGraphics":@(_graphics), @"bufferFrames":@(_requestedFrames), @"loadStopsOnDemand":@(_loadOnDemand), @"routes":routes,
+        @"couplerVolumes":[self couplerVolumeSnapshot], @"expressionLevel":@(_savedExpression), @"showStopGraphics":@(_artwork == StopArtwork::Supplied), @"stopArtwork":@(int(_artwork)), @"bufferFrames":@(_requestedFrames), @"loadStopsOnDemand":@(_loadOnDemand), @"routes":routes,
         @"expression":@{@"source":@(x.source), @"channel":@(x.channel), @"controller":@(x.controller)}};
 }
 - (void)captureExpression {
@@ -1221,6 +1234,8 @@ static std::array<uint64_t, 2> stopsFromIDs(const Organ& organ, NSArray* ids) {
             NSDictionary* state = dictionaryValue(self->_organStates[str(self->_organ->id)]);
             NSDictionary* prefs = dictionaryValue(state[@"preferences"]);
             [self applyPreferences:prefs.count ? prefs : defaults];
+            if (requestedPath.length && !prefs.count && self->_artwork == StopArtwork::Plain)
+                self->_artwork = StopArtwork::Glass;
             self->_restoreExpression = true;
             self->_mixNeedsSave = false;
             self->_preferredRetryAfter = 0;
@@ -1303,8 +1318,13 @@ static std::array<uint64_t, 2> stopsFromIDs(const Organ& organ, NSArray* ids) {
                 [owner setSoundParameter:axis rank:s value:value persist:finished];
             };
             b.state = ((_stops[s/64] >> (s%64)) & 1) ? NSControlStateValueOn : NSControlStateValueOff;
-            if (_graphics && !stop.imageOff.empty()) { b.image = [[NSImage alloc] initWithContentsOfFile:str(stop.imageOff)]; b.imagePosition = NSImageLeft; b.imageScaling = NSImageScaleProportionallyDown; }
-            if (_graphics && !stop.imageOn.empty()) b.alternateImage = [[NSImage alloc] initWithContentsOfFile:str(stop.imageOn)];
+            if (_artwork == StopArtwork::Glass) {
+                NSString* art = glassArtworkName(str(stop.name),_artCatalog) ?: @"glass_principal";
+                b.glassLens = [NSImage imageNamed:art];
+            } else if (_artwork == StopArtwork::Supplied) {
+                if (!stop.imageOff.empty()) b.image = [[NSImage alloc] initWithContentsOfFile:str(stop.imageOff)];
+                if (!stop.imageOn.empty()) b.alternateImage = [[NSImage alloc] initWithContentsOfFile:str(stop.imageOn)];
+            }
             [card addSubview:b]; [_stopButtons addObject:b];
             if (++column == rowCount) { ++row; column = 0; }
         }
@@ -1627,7 +1647,7 @@ static NSString* coupledLevelName(NSInteger division) {
     }
     _computerKeys.state = _computerEnabled; [_computerDivision selectItemAtIndex:_computerDivisionIndex];
     [_computerOctave selectItemAtIndex:_computerOctaveIndex];
-    _graphicsCheckbox.state = _graphics;
+    [_artworkPicker selectItemAtIndex:int(_artwork)];
     [_bufferPicker selectItemAtIndex:_requestedFrames==256 ? 1 : _requestedFrames==512 ? 2 : 0];
     for (NSUInteger i=0; i<_targetNotes.count; ++i) _targetNotes[i].integerValue = _configuration.routes[i].targetLow;
     if (_advanced) [self refreshAdvancedControls];
@@ -2128,8 +2148,11 @@ static NSString* coupledLevelName(NSInteger division) {
         _learnStatus = label(QOL(@"Learn each keyboard: press its lowest key, then its highest key.\nExpression: move only the volume pedal. The first CC received is learned."),NSMakeRect(24,206,650,66),14);
         _learnStatus.maximumNumberOfLines = 3; [v addSubview:_learnStatus];
         _login = [NSButton checkboxWithTitle:QOL(@"Open automatically after login") target:self action:@selector(toggleLogin:)]; _login.frame = NSMakeRect(24,158,400,30); [v addSubview:_login];
-        NSButton* graphics = [NSButton checkboxWithTitle:QOL(@"Show supplied stop graphics") target:self action:@selector(toggleGraphics:)];
-        graphics.frame = NSMakeRect(24,122,400,30); graphics.state = _graphics ? NSControlStateValueOn : NSControlStateValueOff; [v addSubview:graphics]; _graphicsCheckbox = graphics;
+        [v addSubview:label(QOL(@"Stop artwork"),NSMakeRect(24,125,130,25),14)];
+        _artworkPicker = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(155,122,275,30)];
+        [_artworkPicker addItemsWithTitles:@[QOL(@"Plain stops"),QOL(@"Supplied artwork"),QOL(@"Glass Stops")]];
+        _artworkPicker.accessibilityLabel = QOL(@"Stop artwork"); [_artworkPicker selectItemAtIndex:int(_artwork)];
+        _artworkPicker.target = self; _artworkPicker.action = @selector(changeStopArtwork:); [v addSubview:_artworkPicker];
         [_consoleSettings addSubview:button(QOL(@"Check for Updates…"),NSMakeRect(486,320,180,32),self,@selector(checkForUpdates:))];
         [v addSubview:button(QOL(@"Reset MIDI mappings"),NSMakeRect(450,122,210,30),self,@selector(resetMappings:))];
         _diagnostics = label(@"",NSMakeRect(24,26,650,78),13); _diagnostics.maximumNumberOfLines = 3; [v addSubview:_diagnostics];
@@ -2212,7 +2235,10 @@ static NSString* coupledLevelName(NSInteger division) {
         break;
     }
 }
-- (void)toggleGraphics:(NSButton*)sender { _graphics = sender.state == NSControlStateValueOn; [self rebuildStops]; [self save]; }
+- (void)changeStopArtwork:(NSPopUpButton*)sender {
+    _artwork = StopArtwork(sender.indexOfSelectedItem);
+    [self rebuildStops]; [self save];
+}
 - (NSString*)loginPath { return testStateDirectory ? [testStateDirectory stringByAppendingPathComponent:@"test-login.plist"] : [NSHomeDirectory() stringByAppendingPathComponent:@"Library/LaunchAgents/local.quietorgan.player.plist"]; }
 - (void)toggleLogin:(NSButton*)sender {
     NSString* path = [self loginPath]; NSFileManager* fm = NSFileManager.defaultManager; NSError* error = nil;

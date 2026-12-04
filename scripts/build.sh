@@ -23,8 +23,8 @@ cat > "$app_dir/Contents/Info.plist" <<'PLIST'
   <key>CFBundleName</key><string>Quiet Organ</string>
   <key>CFBundleDisplayName</key><string>Quiet Organ</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.2.10</string>
-  <key>CFBundleVersion</key><string>17</string>
+  <key>CFBundleShortVersionString</key><string>0.2.11</string>
+  <key>CFBundleVersion</key><string>18</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleLocalizations</key><array><string>en</string><string>pl</string></array>
   <key>LSMinimumSystemVersion</key><string>10.15</string>
@@ -52,6 +52,7 @@ if [[ -z "$adb_tool" ]]; then echo "Install Android platform-tools or set ANDROI
 adb_dir="$(dirname "$(perl -MCwd=abs_path -e 'print abs_path(shift)' "$adb_tool")")"
 mkdir -p "$app_dir/Contents/Resources"
 ditto "$project_dir/resources/pl.lproj" "$app_dir/Contents/Resources/pl.lproj"
+cp "$project_dir"/android/res/drawable-nodpi/glass_*.png "$app_dir/Contents/Resources/"
 cp "$project_dir/android/res/xml/stop_names.xml" "$app_dir/Contents/Resources/stop_names.xml"
 cp "$adb_dir/adb" "$app_dir/Contents/MacOS/adb"
 cp "$adb_dir/NOTICE.txt" "$app_dir/Contents/Resources/Android-platform-tools-NOTICE.txt"

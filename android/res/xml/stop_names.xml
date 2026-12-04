@@ -1,6 +1,6 @@
 <stopNames>
   <stop label="Double Bass" pl="Kontrabas" art="@drawable/glass_violone" aliases="contrebasse|violone" />
-  <stop label="Sub Bass" pl="Subbas" art="@drawable/glass_subbass" aliases="soubasse|subasse|subbass" />
+  <stop label="Sub Bass" pl="Subbas" art="@drawable/glass_subbass" aliases="soubasse|subasse|subbass|sub bass" />
   <stop label="Octave" pl="Oktawa" art="@drawable/glass_octave" aliases="octave|oktave" />
   <stop label="Cello" pl="Wiolonczela" art="@drawable/glass_cello" aliases="violoncelle|cello" />
   <stop label="Flute" pl="Flet" art="@drawable/glass_flute" aliases="flute" />
@@ -36,4 +36,9 @@
   <stop label="Chorus Mixture" pl="Mikstura chórowa" art="@drawable/glass_mixture" aliases="fourniture" />
   <stop label="Sharp Mixture" pl="Cymbel" art="@drawable/glass_cymbal" aliases="cymbale" />
   <stop label="Oboe" pl="Obój" art="@drawable/glass_oboe" aliases="hautbois|oboe" />
+  <stop label="Bass Flute" pl="Flet basowy" art="@drawable/glass_bass_flute" aliases="bass flute" />
+  <stop label="Gemshorn" pl="Róg kozi" art="@drawable/glass_gemshorn" aliases="gemshorn|gemshoorn" />
+  <stop label="Clear Flute" pl="Flet jasny" art="@drawable/glass_traverso" aliases="bar pipe|baarpijp|clear flute" />
+  <stop label="Dulcian" pl="Dulcjan" art="@drawable/glass_bassoon" aliases="dulcian|dulciaan" />
+  <stop label="Sesquialtera II" pl="Seskwialtera II" art="@drawable/glass_sesquialtera" aliases="sesquialtera ii|sesquialter ii" />
 </stopNames>

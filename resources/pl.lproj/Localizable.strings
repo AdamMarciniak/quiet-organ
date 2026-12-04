@@ -296,3 +296,7 @@
 "Invalid organ audio file." = "Nieprawidłowy plik dźwiękowy organów.";
 "Invalid organ image file." = "Nieprawidłowy plik graficzny organów.";
 "Connecting…" = "Łączenie…";
+"Stop artwork" = "Grafika głosów";
+"Plain stops" = "Proste przyciski";
+"Supplied artwork" = "Grafika instrumentu";
+"Glass Stops" = "Głosy szklane";

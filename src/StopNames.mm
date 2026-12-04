@@ -1,15 +1,24 @@
 #import "StopNames.h"
 
-NSDictionary<NSString*, NSString*>* loadStopNames(NSURL* catalogURL, BOOL polish) {
+static NSDictionary<NSString*, NSString*>* loadStopAttributes(NSURL* catalogURL, NSString* attribute) {
     if (!catalogURL) return @{};
     NSXMLDocument* xml = [[NSXMLDocument alloc] initWithContentsOfURL:catalogURL options:0 error:nil];
     NSMutableDictionary* names = [NSMutableDictionary dictionary];
     for (NSXMLElement* stop in [xml.rootElement elementsForName:@"stop"]) {
-        NSString* label = [stop attributeForName:polish ? @"pl" : @"label"].stringValue;
+        NSString* label = [stop attributeForName:attribute].stringValue;
+        if ([label hasPrefix:@"@drawable/"]) label = label.lastPathComponent;
         NSArray* aliases = [[stop attributeForName:@"aliases"].stringValue componentsSeparatedByString:@"|"];
         if (label.length) for (NSString* alias in aliases) names[alias] = label;
     }
     return [names copy];
+}
+
+NSDictionary<NSString*, NSString*>* loadStopNames(NSURL* catalogURL, BOOL polish) {
+    return loadStopAttributes(catalogURL, polish ? @"pl" : @"label");
+}
+
+NSDictionary<NSString*, NSString*>* loadStopArtwork(NSURL* catalogURL) {
+    return loadStopAttributes(catalogURL, @"art");
 }
 
 static NSRegularExpression* pattern(NSString* expression) {
@@ -25,7 +34,7 @@ static NSString* takeSuffix(NSString* __strong& name, NSRegularExpression* regex
     return value;
 }
 
-NSString* localizedStopName(NSString* original, NSDictionary<NSString*, NSString*>* catalog, BOOL polish) {
+static NSString* stopAttribute(NSString* original, NSDictionary<NSString*, NSString*>* catalog, BOOL polish, BOOL artwork) {
     static NSRegularExpression* division = pattern(@"(?i)^(?:(?:P|I{1,3})\\s+|(?:Lower|Upper|Pedal)\\s*·\\s*)");
     static NSRegularExpression* ranks = pattern(@"(?i)\\s*(\\d+)\\s*[xf]$");
     static NSRegularExpression* pitch = pattern(@"\\s*(\\d+(?:\\s+\\d+/\\d+|/\\d+)?)['′]?$");
@@ -43,6 +52,7 @@ NSString* localizedStopName(NSString* original, NSDictionary<NSString*, NSString
     NSString* key = [[name stringByTrimmingCharactersInSet:whitespace] decomposedStringWithCanonicalMapping];
     key = [key stringByReplacingOccurrencesOfString:@"\\p{M}+" withString:@"" options:NSRegularExpressionSearch range:NSMakeRange(0,key.length)];
     NSString* label = catalog[key.lowercaseString];
+    if (artwork) return label;
     if (!label) return original;
     NSMutableString* result = [NSMutableString stringWithFormat:@"%@%@",polish ? label : range,polish ? range : label];
     if ([count isEqual:@"5"]) [result appendString:@" V"];
@@ -55,6 +65,14 @@ NSString* localizedStopName(NSString* original, NSDictionary<NSString*, NSString
         [result appendFormat:@" %@′",feet];
     }
     return result;
+}
+
+NSString* glassArtworkName(NSString* original, NSDictionary<NSString*, NSString*>* catalog) {
+    return stopAttribute(original, catalog, NO, YES);
+}
+
+NSString* localizedStopName(NSString* original, NSDictionary<NSString*, NSString*>* catalog, BOOL polish) {
+    return stopAttribute(original, catalog, polish, NO);
 }
 
 NSString* englishStopName(NSString* original, NSDictionary<NSString*, NSString*>* catalog) {
