@@ -1,0 +1,18 @@
+<?xml version="1.0" standalone="yes"?><!-- sparkle-sign-warning:
+IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
+--><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>Quiet Organ</title>
+        <item>
+            <title>0.2.12</title>
+            <pubDate>Thu, 03 Dec 2026 17:59:04 -0700</pubDate>
+            <sparkle:version>19</sparkle:version>
+            <sparkle:shortVersionString>0.2.12</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>10.15</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/AdamMarciniak/quiet-organ/releases/download/v0.2.12/Quiet-Organ-0.2.12-19.zip" length="11465022" type="application/octet-stream" sparkle:edSignature="bxsSAYh8pM894KDbdlMIhik5C2SIIZfQHa84JCq1ZIytL9Z5OBnuc6VVG+MRAvlW+pJNZQNfpju8ZHcP8YaLBQ=="></enclosure>
+        </item>
+    </channel>
+</rss><!-- sparkle-signatures:
+edSignature: oSgdMXMdoLjqByitz2LMkDiqlq9OVDeYRTB/o4a1L5mXXysoyH6OioBMYtxckk0PMG7KfiGsNPzoNSQNQtlRCQ==
+length: 1065
+-->

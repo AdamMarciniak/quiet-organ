@@ -28,9 +28,9 @@ cat > "$app_dir/Contents/Info.plist" <<'PLIST'
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleLocalizations</key><array><string>en</string><string>pl</string></array>
   <key>LSMinimumSystemVersion</key><string>10.15</string>
-  <key>SUFeedURL</key><string>https://github.com/AdamMarciniak/quiet-organ/releases/latest/download/appcast.xml</string>
-  <key>QuietOrganLANFeed</key><string>http://Adams-MacBook-Pro-2.local:48179/appcast.xml</string>
-  <key>SUPublicEDKey</key><string>UUR3UmK22hd/kVcAmLa4YSehvkARIAHK/UYUxas5tB0=</string>
+  <key>SUFeedURL</key><string>https://github.com/AdamMarciniak/quiet-organ/releases/latest/download/appcast-v2.xml</string>
+  <key>QuietOrganLANFeed</key><string>http://Adams-MacBook-Pro-2.local:48179/appcast-v2.xml</string>
+  <key>SUPublicEDKey</key><string>SIZFG1t5wsvbzoBl3oZRV5RGzW3yKDVfrlwE1IlLz24=</string>
   <key>SURequireSignedFeed</key><true/>
   <key>SURequireFeedBundleIdentifier</key><true/>
   <key>SUVerifyUpdateBeforeExtraction</key><true/>

@@ -18,7 +18,7 @@ sparkle="$(bash "$project/scripts/sparkle.sh")"
 QUIET_ORGAN_VERSION="$version" QUIET_ORGAN_BUILD="$number" bash "$project/scripts/build.sh" "$stage/build"
 app="$stage/build/Quiet Organ.app"
 plist="$app/Contents/Info.plist"
-account=local.quietorgan.player
+account=local.quietorgan.player.v2
 if [[ "$("$sparkle/bin/generate_keys" --account "$account" -p)" != "$(plutil -extract SUPublicEDKey raw "$plist")" ]]; then
     echo "This keychain does not contain the matching Quiet Organ update signer." >&2
     exit 1
@@ -31,8 +31,11 @@ lan="$(plutil -extract QuietOrganLANFeed raw "$plist")"
 for channel in github lan; do
     prefix="https://github.com/AdamMarciniak/quiet-organ/releases/download/v$version/"
     if [[ "$channel" == lan ]]; then prefix="${lan%/*}/"; fi
-    "$sparkle/bin/generate_appcast" --account "$account" --maximum-deltas 0 --download-url-prefix "$prefix" "$stage/release/$channel"
-    "$sparkle/bin/sign_update" --account "$account" --verify "$stage/release/$channel/appcast.xml"
+    feed="$stage/release/$channel/appcast-v2.xml"
+    "$sparkle/bin/generate_appcast" --account "$account" --maximum-deltas 0 --download-url-prefix "$prefix" -o "$feed" "$stage/release/$channel"
+    "$sparkle/bin/sign_update" --account "$account" --verify "$feed"
+    # Older installations trust the original signer and can still fetch its final release.
+    cp "$project/resources/updates/appcast-0.2.12.xml" "$stage/release/$channel/appcast.xml"
 done
 mv "$stage/release" "$dest"
-printf 'Upload the two github files to release v%s, or serve the lan directory on port 48179.\n' "$version"
+printf 'Upload the ZIP and both GitHub feeds to release v%s, or serve the lan directory on port 48179.\n' "$version"

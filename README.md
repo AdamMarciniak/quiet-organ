@@ -95,6 +95,8 @@ For a dedicated Nexus console, press Home after installation, choose Quiet Organ
 
 ## Mac app updates
 
+Version 0.2.13 introduces a new update-signing key. To upgrade from 0.2.12 or earlier, quit Quiet Organ, download the Mac ZIP from the 0.2.13 release, unzip it and replace the existing **Quiet Organ.app** in its usual folder. Future releases use **Settings → Check for Updates…**.
+
 On the receiving Mac, install the updater-enabled app once in a writable folder beside the existing Organs folder. Open **Settings → Check for Updates…** to look for a release. This button starts the updater and checks the local publisher first, then GitHub when the local feed is unavailable. The player can accept or dismiss the offer. Installing relaunches the app through its normal save and restore path. Sample libraries and player settings live outside the app bundle.
 
 From the checkout on the development Mac, sign in to GitHub CLI with release access to `AdamMarciniak/quiet-organ`. Pick a new version and an increasing integer build number. Build, sign, and publish in one command:
@@ -103,7 +105,7 @@ From the checkout on the development Mac, sign in to GitHub CLI with release acc
 ./scripts/publish-release.sh 0.2.1 8
 ```
 
-The command builds the universal app locally, signs it with the Quiet Organ login Keychain key, and uploads the ZIP and signed appcast to GitHub as the latest release. GitHub hosts the files. The script prints the local artifact directory and keeps the files if the upload fails.
+The command builds the universal app locally, signs the update with the `local.quietorgan.player.v2` key in the login keychain, and uploads the ZIP and both feeds to GitHub as the latest release. Version 0.2.13 and later read `appcast-v2.xml`. The original `appcast.xml` still serves the signed 0.2.12 update for older installations. The script prints the local artifact directory and keeps the files if the upload fails.
 
 To prepare signed files without publishing, run `bash scripts/prepare-release.sh 0.2.1 8 build/releases/0.2.1`.
 

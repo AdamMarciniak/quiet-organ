@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build and sign on this Mac, then publish both signed assets together on GitHub.
+# Build and sign on this Mac, then publish the archive and both feeds together.
 set -euo pipefail
 if [[ $# -ne 2 || ! "$1" =~ ^[0-9]+([.][0-9]+){2}$ || ! "$2" =~ ^[1-9][0-9]*$ ]]; then
     echo "Usage: $0 VERSION BUILD" >&2
@@ -21,5 +21,5 @@ release="$run/release"
 bash "$project/scripts/prepare-release.sh" "$version" "$number" "$release"
 assets="$release/github"
 printf 'Prepared release files in %s\n' "$assets"
-gh release create "v$version" "$assets/Quiet-Organ-$version-$number.zip" "$assets/appcast.xml" \
+gh release create "v$version" "$assets/Quiet-Organ-$version-$number.zip" "$assets/appcast-v2.xml" "$assets/appcast.xml" \
     --repo "$repo" --latest --title "Quiet Organ $version" --notes "Quiet Organ for Mac, build $number."
