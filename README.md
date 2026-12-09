@@ -4,6 +4,12 @@ A native macOS pipe-organ sampler with a C++17 audio engine, AppKit UI, Core Aud
 
 This is a development prototype, not a complete Hauptwerk replacement. No organ recordings or third-party graphics are distributed in this repository.
 
+## Download for Mac
+
+**[Download Quiet Organ 0.2.13 for Mac (ZIP)](https://github.com/AdamMarciniak/quiet-organ/releases/download/v0.2.13/Quiet-Organ-0.2.13-20.zip)**
+
+To update an existing copy, quit Quiet Organ and open the ZIP. Drag **Quiet Organ.app** into the folder containing your current copy, choose **Replace**, then reopen the app. For future releases, use **Settings → Check for Updates…**.
+
 ## Build and test
 
 Requires macOS and Xcode Command Line Tools. No third-party runtime libraries are required.
@@ -95,7 +101,7 @@ For a dedicated Nexus console, press Home after installation, choose Quiet Organ
 
 ## Mac app updates
 
-Version 0.2.13 introduces a new update-signing key. To upgrade from 0.2.12 or earlier, quit Quiet Organ, download the Mac ZIP from the 0.2.13 release, unzip it and replace the existing **Quiet Organ.app** in its usual folder. Future releases use **Settings → Check for Updates…**.
+Version 0.2.13 introduces a new update-signing key. If you have 0.2.12 or earlier, follow the [one-time Mac installation steps](#download-for-mac).
 
 On the receiving Mac, install the updater-enabled app once in a writable folder beside the existing Organs folder. Open **Settings → Check for Updates…** to look for a release. This button starts the updater and checks the local publisher first, then GitHub when the local feed is unavailable. The player can accept or dismiss the offer. Installing relaunches the app through its normal save and restore path. Sample libraries and player settings live outside the app bundle.
 
