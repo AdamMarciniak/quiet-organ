@@ -21,11 +21,12 @@ the late-2013 MacBook Pro.
 
 PLAYING
 
-PEDAL COUPLERS
-Use Swell to Pedal for upper-manual stops or Great to Pedal for lower-manual
-stops. Both can be on together. Each follows the manual's active stops and
-volume. The pedal division's own stops still play. Couplers save with memories
-and the current session.
+COUPLERS
+Turn on Swell to Great to play active Swell stops from the Great keyboard.
+Great to Pedal plays active Great stops from the pedalboard. You can use both
+together. Hold or right-click a coupler to set a separate volume for the stops
+it adds. Couplers save with memories and the current session.
+On existing tablets, the button labeled Swell to Pedal now controls Swell to Great.
 
 MAC KEYBOARD TESTING
 Enable "Play with Mac keyboard", select Lower / Upper / Pedals and an octave.

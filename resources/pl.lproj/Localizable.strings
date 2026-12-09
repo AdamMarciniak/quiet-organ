@@ -20,7 +20,7 @@
 "Performance…" = "Wydajność…";
 "Silence" = "Wycisz";
 "Settings…" = "Ustawienia…";
-"Swell to Pedal" = "Manuał II do pedału";
+"Swell to Great" = "Manuał II do I";
 "Great to Pedal" = "Manuał I do pedału";
 "Play with Mac keyboard" = "Graj na klawiaturze Maca";
 "Lower keyboard" = "Dolny manuał";
@@ -173,11 +173,11 @@
 "Saved locally · receiver returned %ld" = "Zapisano lokalnie · kod odpowiedzi odbiornika: %ld";
 "Last sent at " = "Ostatnio wysłano o ";
 "Checking…" = "Sprawdzanie…";
-"Click to couple. Hold or right-click to set how loudly these stops sound from the pedal keys." = "Kliknij, aby przełączyć połączenie. Przytrzymaj lub kliknij prawym przyciskiem, aby ustawić głośność tych głosów przy grze pedałem.";
+"Click to couple. Hold or right-click to adjust the volume of the coupled stops." = "Kliknij, aby przełączyć połączenie. Przytrzymaj lub kliknij prawym przyciskiem, aby ustawić głośność dołączonych głosów.";
 "Set Great volume separately for pedal keys" = "Osobna głośność manuału I dla gry pedałem";
-"Set Swell volume separately for pedal keys" = "Osobna głośność manuału II dla gry pedałem";
+"Set Swell volume separately for Great keys" = "Osobna głośność manuału II przy grze na manuale I";
 "Great volume on pedal keys" = "Głośność manuału I z klawiatury pedałowej";
-"Swell volume on pedal keys" = "Głośność manuału II z klawiatury pedałowej";
+"Swell volume on Great keys" = "Głośność manuału II z manuału I";
 "Pedal volume" = "Głośność pedału";
 "Great volume" = "Głośność manuału I";
 "Swell volume" = "Głośność manuału II";
@@ -222,7 +222,7 @@
 "Voice limit must be 1..2048" = "Limit polifonii musi mieścić się w zakresie od 1 do 2048";
 "Invalid reverb level" = "Nieprawidłowy poziom pogłosu";
 "Invalid keyboard volume" = "Nieprawidłowa głośność klawiatury";
-"Invalid pedal coupler volume" = "Nieprawidłowa głośność połączenia z pedałem";
+"Invalid coupler volume" = "Nieprawidłowa głośność połączenia";
 "Invalid MIDI mapping" = "Nieprawidłowe przypisanie MIDI";
 "Invalid expression mapping" = "Nieprawidłowe przypisanie ekspresji";
 "Too many stops" = "Zbyt wiele głosów";

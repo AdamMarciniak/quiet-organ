@@ -27,6 +27,7 @@
 #include <stdexcept>
 
 using namespace qo;
+static NSString* const savedCouplersKey = @"pedalCouplers"; // Shared by current and earlier settings files.
 static NSString* testStateDirectory = nil;
 static bool previewMode = false;
 static NSString* str(const std::string& s) { return [NSString stringWithUTF8String:s.c_str()] ?: @""; }
@@ -695,7 +696,7 @@ static std::array<uint64_t, 2> stopsFromIDs(const Organ& organ, NSArray* ids) {
     NSMutableDictionary* state = [self currentState];
     state[@"preferences"] = [self preferences];
     state[@"stops"] = [self enabledStopIDs];
-    state[@"pedalCouplers"] = @(_configuration.pedalCouplers);
+    state[savedCouplersKey] = @(_configuration.couplers);
     state[@"sound"] = [self soundSnapshot];
     state[@"memory"] = @(_registration.indexOfSelectedItem);
 }
@@ -808,17 +809,17 @@ static std::array<uint64_t, 2> stopsFromIDs(const Organ& organ, NSArray* ids) {
     _midiSetupShortcut.hidden = _hasCompletedMidiSetup;
     [view addSubview:_midiSetupShortcut];
     NSMutableArray* couplers = [NSMutableArray array];
-    for (NSString* name in @[QOL(@"Swell to Pedal"), QOL(@"Great to Pedal")]) {
+    for (NSString* name in @[QOL(@"Swell to Great"), QOL(@"Great to Pedal")]) {
         NSInteger row = couplers.count;
         constexpr CGFloat couplerHeight = 128, couplerGap = 10;
         CGFloat y = NSMidY(view.bounds)+24+couplerGap/2-row*(couplerHeight+couplerGap);
         CouplerButton* toggle = [[CouplerButton alloc] initWithFrame:NSMakeRect(12,y,106,couplerHeight)];
         toggle.title = name; toggle.target = self; toggle.action = @selector(toggleCoupler:);
-        toggle.toolTip = QOL(@"Click to couple. Hold or right-click to set how loudly these stops sound from the pedal keys.");
+        toggle.toolTip = QOL(@"Click to couple. Hold or right-click to adjust the volume of the coupled stops.");
         toggle.showVolume = ^(NSButton* sender){ [owner showCouplerVolume:sender]; };
         toggle.buttonType = NSButtonTypePushOnPushOff;
         toggle.bezelStyle = NSBezelStyleRegularSquare;
-        toggle.tag = row == 0 ? 2 : 1;
+        toggle.tag = row == 0 ? SwellToGreat : GreatToPedal;
         toggle.autoresizingMask = NSViewMinYMargin | NSViewMaxYMargin;
         [view addSubview:toggle]; [couplers addObject:toggle];
     }
@@ -1070,7 +1071,7 @@ static std::array<uint64_t, 2> stopsFromIDs(const Organ& organ, NSArray* ids) {
     return @{@"connectionDetail":[self connectionDetailInPolish:NO],@"connectionDetailPl":[self connectionDetailInPolish:YES],@"id":str(_organ->id),@"name":str(_organ->name),@"stops":stops,@"busy":@NO,
         @"organChoices":_organChoiceNames ?: @[], @"selectedOrgan":@(_organPicker.indexOfSelectedItem),
         @"organMenuVersion":_organMenuVersion ?: @"",
-        @"couplers":@(_configuration.pedalCouplers),@"couplerVolumes":[self couplerVolumeSnapshot],@"master":@(_master),@"reverb":@(_configuration.reverb),
+        @"couplers":@(_configuration.couplers),@"couplerVolumes":[self couplerVolumeSnapshot],@"master":@(_master),@"reverb":@(_configuration.reverb),
         @"volumes":@[@(v[0]),@(v[1]),@(v[2])],@"expression":@(_savedExpression),
         @"memory":@(_registration.indexOfSelectedItem)};
 }
@@ -1097,9 +1098,9 @@ static std::array<uint64_t, 2> stopsFromIDs(const Organ& organ, NSArray* ids) {
         auto stops=_stops; uint64_t bit=uint64_t(1)<<(i%64);
         if (value!=0) stops[i/64]|=bit; else stops[i/64]&=~bit;
         [self selectStops:stops];
-    } else if ([action isEqual:@"coupler"] && (i==1 || i==2)) {
-        if (bool(_configuration.pedalCouplers&i)!=(value!=0))
-            [self toggleCoupler:_couplerButtons[i==2 ? 0 : 1]];
+    } else if ([action isEqual:@"coupler"] && (i==GreatToPedal || i==SwellToGreat)) {
+        if (bool(_configuration.couplers&i)!=(value!=0))
+            [self toggleCoupler:_couplerButtons[i==SwellToGreat ? 0 : 1]];
     } else if (([action isEqual:@"level"] || [action isEqual:@"brightness"]) && i>=0 && size_t(i)<_organ->stops.size()) {
         [self setSoundParameter:[action isEqual:@"level"] ? 5 : 6 rank:i value:std::clamp(value,-12.,12.) persist:true];
     } else if ([action isEqual:@"recall"] && i>=0 && i<8) {
@@ -1137,7 +1138,7 @@ static std::array<uint64_t, 2> stopsFromIDs(const Organ& organ, NSArray* ids) {
     [self refreshMemories];
     for (NSButton* toggle in _couplerButtons) {
         toggle.enabled = _organ && !busy;
-        toggle.state = (_configuration.pedalCouplers & toggle.tag) != 0;
+        toggle.state = (_configuration.couplers & toggle.tag) != 0;
     }
     _tremSource.enabled = !busy && _organ && _organ->hasRecordedTrem;
     _organPicker.enabled = _openOrganButton.enabled = _recallButton.enabled = _onDemandCheckbox.enabled = !busy;
@@ -1268,7 +1269,7 @@ static std::array<uint64_t, 2> stopsFromIDs(const Organ& organ, NSArray* ids) {
             self->_mixNeedsSave = false;
             self->_preferredRetryAfter = 0;
             [self refreshPreferenceControls];
-            self->_configuration.pedalCouplers = [state[@"pedalCouplers"] unsignedIntValue] & 3;
+            self->_configuration.couplers = [state[savedCouplersKey] unsignedIntValue] & CouplerMask;
             self->_stops = state[@"stops"] ? stopsFromIDs(*self->_organ, arrayValue(state[@"stops"])) :
                 self->_organPath.length ? std::array<uint64_t,2>{0,0} : std::array<uint64_t,2>{5,0};
             [self->_registration selectItemAtIndex:std::clamp(int(numeric(state[@"memory"],0)),0,7)];
@@ -1369,11 +1370,11 @@ static std::array<uint64_t, 2> stopsFromIDs(const Organ& organ, NSArray* ids) {
 }
 - (void)toggleCoupler:(NSButton*)sender {
     if (!_organ || _loading) return;
-    _configuration.pedalCouplers ^= sender.tag;
+    _configuration.couplers ^= sender.tag;
     [self sendStops]; [self syncStopControls]; [self save];
 }
 static NSString* coupledLevelName(NSInteger division) {
-    return division == 0 ? QOL(@"Great volume on pedal keys") : QOL(@"Swell volume on pedal keys");
+    return division == 0 ? QOL(@"Great volume on pedal keys") : QOL(@"Swell volume on Great keys");
 }
 - (void)refreshCouplerVolume {
     if (!_couplerVolumeSwitch) return;
@@ -1404,8 +1405,8 @@ static NSString* coupledLevelName(NSInteger division) {
 - (void)showCouplerVolume:(NSButton*)button {
     if (!_organ || _loading) return;
     [_couplerPopover close];
-    NSInteger d = button.tag == 1 ? 0 : 1;
-    NSString* option = d == 0 ? QOL(@"Set Great volume separately for pedal keys") : QOL(@"Set Swell volume separately for pedal keys");
+    NSInteger d = button.tag == GreatToPedal ? 0 : 1;
+    NSString* option = d == 0 ? QOL(@"Set Great volume separately for pedal keys") : QOL(@"Set Swell volume separately for Great keys");
     _couplerVolumeSwitch = [NSButton checkboxWithTitle:option target:self action:@selector(changeCouplerVolume:)];
     CGFloat width = std::max(CGFloat(285),ceil(_couplerVolumeSwitch.fittingSize.width)+4);
     NSViewController* controller = [NSViewController new];
@@ -1425,13 +1426,13 @@ static NSString* coupledLevelName(NSInteger division) {
     [_couplerPopover showRelativeToRect:button.bounds ofView:button preferredEdge:NSMaxXEdge];
 }
 - (void)sendStops {
-    Event event; event.type = EventType::Stops; event.stops = _playingStops; event.pedalCouplers = _configuration.pedalCouplers;
+    Event event; event.type = EventType::Stops; event.stops = _playingStops; event.couplers = _configuration.couplers;
     _stopsPending = !_engine->push(event);
 }
 - (void)commitStops:(const std::array<uint64_t, 2>&)stops {
     _playingStops = stops;
     if (_recalledCouplers) {
-        _configuration.pedalCouplers = _recalledCouplers.unsignedIntValue & 3;
+        _configuration.couplers = _recalledCouplers.unsignedIntValue & CouplerMask;
         _recalledCouplers = nil;
     }
     if (_pendingTremSource) {
@@ -1603,7 +1604,7 @@ static NSString* coupledLevelName(NSInteger division) {
     (void)sender; if (!_organ) return;
     [self captureExpression];
     NSMutableDictionary* state = [self currentState]; NSMutableDictionary* memories = [dictionaryValue(state[@"registrations"]) mutableCopy];
-    memories[[NSString stringWithFormat:@"%ld", (long)_registration.indexOfSelectedItem]] = @{@"stops":[self enabledStopIDs], @"pedalCouplers":@(_configuration.pedalCouplers), @"sound":[self soundSnapshot], @"preferences":[self preferences]};
+    memories[[NSString stringWithFormat:@"%ld", (long)_registration.indexOfSelectedItem]] = @{@"stops":[self enabledStopIDs], savedCouplersKey:@(_configuration.couplers), @"sound":[self soundSnapshot], @"preferences":[self preferences]};
     state[@"registrations"] = memories; [self save];
 }
 - (void)recall:(id)sender {
@@ -1614,7 +1615,7 @@ static NSString* coupledLevelName(NSInteger division) {
         ids = ids[@"stops"];
     }
     if (![ids isKindOfClass:NSArray.class]) { _pendingMemory = nil; [self alert:QOL(@"This memory is empty. Click Save and choose a memory circle first.")]; return; }
-    _recalledCouplers = @([_pendingMemory[@"pedalCouplers"] unsignedIntValue] & 3);
+    _recalledCouplers = @([_pendingMemory[savedCouplersKey] unsignedIntValue] & CouplerMask);
     [self selectStops:stopsFromIDs(*_organ, ids)];
 }
 - (void)restoreMemory:(NSDictionary*)memory {

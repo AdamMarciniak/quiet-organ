@@ -52,9 +52,12 @@ struct CouplerVolume {
     bool enabled = false;
     float level = 1;
 };
+// These bits are shared with installed tablet remotes and saved registrations.
+constexpr uint8_t GreatToPedal = 1, SwellToGreat = 2;
+constexpr uint8_t CouplerMask = GreatToPedal | SwellToGreat;
 struct Configuration {
     SoundSettings sound;
-    uint8_t pedalCouplers = 0; // Bits 0 and 1 couple Great and Swell respectively.
+    uint8_t couplers = 0;
     float reverb = 0;
     std::array<Route, MaxRoutes> routes{};
     Expression expression;
@@ -78,7 +81,7 @@ struct Event {
     uint8_t status = 0, a = 0, b = 0;
     float value = 0;
     std::array<uint64_t, 2> stops{};
-    uint8_t pedalCouplers = 0;
+    uint8_t couplers = 0;
     uint64_t inputHostTime = 0; // Host clock at input receipt, for latency measurement.
     uint64_t epoch = 0; // stamped by Engine::push, never supplied by callers
 };

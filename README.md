@@ -25,7 +25,7 @@ The build produces a universal Intel/Apple Silicon app targeting macOS 10.15 or 
 - On Quiet Organ Remote, tap the organ name at the top left to choose from the connected Mac’s organ library. The current organ is checked. The tablet shows loading progress and switches to the new stops when the Mac is ready.
 - On the Mac, **Settings → Organ & MIDI → Stop artwork** lets you choose plain buttons, the organ’s supplied artwork, or Glass Stops. A newly opened sample library uses Glass Stops by default unless supplied artwork is already selected. Lubin and Ermelo have English and Polish labels and individual instrument-family icons.
 - On the tablet, **Settings → Stop theme** offers Classic, Illustrated (Cracow), Glass Stops, and Rocker Stops. Every theme uses the English or Polish stop names for the selected language. Rocker Stops puts ivory tablets in a walnut console and lights them amber when drawn. Tap a stop to switch it silently, or hold it to edit its voicing.
-- Swell to Pedal and Great to Pedal couple the enabled upper and lower stops to the pedalboard at unison. Hold either coupler (or right-click it on the Mac) to choose how loudly that manual’s stops sound from pedal keys. Each coupler follows its manual’s volume until you enable its separate level.
+- **Swell to Great** adds the active Swell stops when you play the Great keyboard. **Great to Pedal** adds the active Great stops when you play the pedals. Both play at the same pitch as the key. Hold either coupler (or right-click it on the Mac) to set a separate volume for the stops it adds. An existing tablet’s **Swell to Pedal** button controls **Swell to Great** after the Mac update.
 - Optional computer-keyboard testing: A S D F G H J K are white notes; W E T Y U are black notes.
 - Expression at 0% mutes sound even when voices are active. Its level is visible and adjustable.
 - Settings are saved atomically to `~/Library/Application Support/QuietOrgan/settings.json`, with a backup.
@@ -55,7 +55,7 @@ Resident stereo PCM16 sample storage, bounded voice pools and event queues, allo
 
 Forward WAV loops and duration-selected releases are supported. General Hauptwerk/GrandOrgue import, encrypted samples and full couplers remain unsupported. Recorded room reverb remains in the samples.
 
-Tests cover routing, overlapping notes, borrowing lower stops on pedals, tuning, release termination, independent levels, device selection, event overflow, concurrent producers, repeated configuration, WAV bounds and allocation-free rendering. Benchmarks printed by the test executable describe the machine running them; they do not certify performance on older Macs.
+Tests cover routing, overlapping notes, both couplers and their independent levels, tuning, release termination, device selection, event overflow, concurrent producers, repeated configuration, WAV bounds and allocation-free rendering. Benchmarks printed by the test executable describe the machine running them; they do not certify performance on older Macs.
 
 ## Sample imports
 

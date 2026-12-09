@@ -30,7 +30,7 @@ void Engine::configure(const Organ* organ, const Configuration& config, double s
     for (float volume : config.divisionVolumes)
         if (!std::isfinite(volume) || volume < 0 || volume > 1) throw std::runtime_error("Invalid keyboard volume");
     for (const auto& volume : config.couplerVolumes)
-        if (!std::isfinite(volume.level) || volume.level < 0 || volume.level > 1) throw std::runtime_error("Invalid pedal coupler volume");
+        if (!std::isfinite(volume.level) || volume.level < 0 || volume.level > 1) throw std::runtime_error("Invalid coupler volume");
     for (const auto& r : config.routes) if (r.enabled &&
         (r.channel > 15 || r.high > 127 || r.low > r.high || r.division >= Divisions ||
          int(r.targetLow) + r.high - r.low > 127)) throw std::runtime_error("Invalid MIDI mapping");
@@ -238,12 +238,17 @@ void Engine::refresh(uint8_t note) noexcept {
         int physical = int(note) - r.targetLow + r.low;
         if (physical >= r.low && physical <= r.high && held_[i][size_t(physical)]) down[r.division] = true;
     }
+    // Index by sounding division. Both routes read the keys held on the playing division.
+    const std::array<bool, Divisions> coupled{
+        down[2] && (config_.couplers & GreatToPedal),
+        down[0] && (config_.couplers & SwellToGreat)
+    };
     for (size_t s = 0; s < organ_->stops.size(); ++s) {
         const auto& stop = organ_->stops[s];
         Gate gate = Gate::Closed;
         if ((stops_[s / 64] >> (s % 64)) & 1) {
             if (down[stop.division]) gate = Gate::Direct;
-            else if (down[2] && stop.division < 2 && (config_.pedalCouplers & (1u << stop.division))) gate = Gate::Coupled;
+            else if (coupled[stop.division]) gate = Gate::Coupled;
         }
         Gate previous = gates_[s][note];
         if (previous == gate) continue;
@@ -261,7 +266,7 @@ void Engine::refresh(uint8_t note) noexcept {
                 release(voice);
             }
         } else {
-            // One pipe per key. A hand takes precedence until it releases the note.
+            // The stop's own keyboard takes precedence while it holds the same note.
             for (auto i = heldVoiceHeads_[s][note]; i != NoVoice; i = voices_[i].nextHeld)
                 voices_[i].coupled = gate == Gate::Coupled;
         }
@@ -318,7 +323,7 @@ void Engine::apply(const Event& e) noexcept {
         }
         return;
     }
-    if (e.type == EventType::Stops) { stops_ = e.stops; config_.pedalCouplers = e.pedalCouplers; for (unsigned n = 0; n < 128; ++n) refresh(uint8_t(n)); return; }
+    if (e.type == EventType::Stops) { stops_ = e.stops; config_.couplers = e.couplers; for (unsigned n = 0; n < 128; ++n) refresh(uint8_t(n)); return; }
     if (e.a > 127 || e.b > 127) return;
     auto ch = e.status & 0xf, kind = e.status & 0xf0;
     if (kind == 0xb0) {
@@ -480,17 +485,17 @@ void Engine::render(float* left, float* right, size_t frames) noexcept {
         }
         std::array<Stereo, ModulationFrames> main{}, upper{};
         std::array<std::array<float, ModulationFrames>, Divisions> levels;
-        std::array<std::array<float, ModulationFrames>, 2> pedalLevels;
+        std::array<std::array<float, ModulationFrames>, 2> coupledLevels;
         for (size_t d = 0; d < Divisions; ++d) {
-            const float pedalTarget = d < pedalLevels.size() && config_.couplerVolumes[d].enabled
+            const float coupledTarget = d < coupledLevels.size() && config_.couplerVolumes[d].enabled
                 ? config_.couplerVolumes[d].level : divisionVolumeTarget_[d];
             for (size_t i = 0; i < span; ++i) {
                 expression_[d] += smoothing * (expressionTarget_[d] - expression_[d]);
                 divisionVolume_[d] += smoothing * (divisionVolumeTarget_[d] - divisionVolume_[d]);
                 levels[d][i] = expression_[d] * divisionVolume_[d];
-                if (d < pedalLevels.size()) {
-                    coupledVolume_[d] += smoothing * (pedalTarget - coupledVolume_[d]);
-                    pedalLevels[d][i] = expression_[d] * coupledVolume_[d];
+                if (d < coupledLevels.size()) {
+                    coupledVolume_[d] += smoothing * (coupledTarget - coupledVolume_[d]);
+                    coupledLevels[d][i] = expression_[d] * coupledVolume_[d];
                 }
             }
         }
@@ -499,12 +504,12 @@ void Engine::render(float* left, float* right, size_t frames) noexcept {
             const auto& direct = levels[v.division];
             const float target = v.coupled ? 1.f : 0.f;
             if (v.coupledBlend == target)
-                return mixVoice(v, bus.data(), v.coupled ? pedalLevels[v.division].data() : direct.data(), span);
+                return mixVoice(v, bus.data(), v.coupled ? coupledLevels[v.division].data() : direct.data(), span);
             // Crossfade the level only when a held pipe changes hands. Its sample keeps playing.
             std::array<float, ModulationFrames> blended;
             for (size_t i = 0; i < span; ++i) {
                 v.coupledBlend = std::clamp(v.coupledBlend + (v.coupled ? handoverStep : -handoverStep), 0.f, 1.f);
-                blended[i] = direct[i] + v.coupledBlend * (pedalLevels[v.division][i] - direct[i]);
+                blended[i] = direct[i] + v.coupledBlend * (coupledLevels[v.division][i] - direct[i]);
             }
             return mixVoice(v, bus.data(), blended.data(), span);
         };

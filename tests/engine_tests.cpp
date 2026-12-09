@@ -351,33 +351,49 @@ static void waveTest(const std::string& path) {
     threw = false; try { loadWave(path,7); } catch (...) { threw = true; } assert(threw);
     std::remove(path.c_str());
 }
-static void pedalCouplerTest() {
+static void couplerRoutingTest() {
     auto bank = organ();
     for (int division : {1,2}) {
         Stop stop = bank.stops.front(); stop.division = division;
         bank.stops.push_back(std::move(stop));
     }
-    auto c = config(); c.routes[1] = {7,2,36,67,36,2,true};
+    auto c = config();
+    c.routes[1] = {7,1,36,96,36,1,true};
+    c.routes[2] = {7,2,36,67,36,2,true};
     auto e = std::make_unique<Engine>(); e->configure(&bank,c,48000,{7,0},.5f);
-    e->push(midi(0x92,60)); render(*e); assert(e->activeVoices()==1);
     Event registration; registration.type = EventType::Stops; registration.stops[0] = 7;
-    for (unsigned mask : {1,3,2,0}) {
-        registration.pedalCouplers = mask; e->push(registration); render(*e,12);
-        assert(e->activeVoices() == 1 + (mask&1) + ((mask>>1)&1));
+    // Toggle each wire bit while a key stays down. Rows are Great, Swell and Pedal.
+    constexpr unsigned expectedVoices[3][4] = {{1,1,2,2}, {1,1,1,1}, {1,2,1,2}};
+    for (uint8_t d = 0; d < 3; ++d) {
+        e->push(midi(0x90+d,60));
+        for (uint8_t mask : {0,2,3,1,0}) {
+            registration.couplers = mask; e->push(registration); render(*e,12);
+            assert(e->activeVoices() == expectedVoices[d][mask]);
+        }
+        e->push(midi(0x80+d,60)); render(*e,12); assert(e->activeVoices() == 0);
     }
-    registration.pedalCouplers = 3; registration.stops[0] = 1; e->push(registration);
-    e->push(midi(0x90,60)); render(*e,12); assert(e->activeVoices()==1);
-    e->push(midi(0x82,60)); render(*e,12); assert(e->activeVoices()==1);
-    e->push(midi(0x80,60)); render(*e,12); assert(e->activeVoices()==0);
+
+    // The learned Great key 72 maps to organ note 60. Give that Swell pipe a distinct level.
+    c.routes[0] = {7,0,48,108,36,0,true};
+    c.couplers = SwellToGreat;
+    bank.stops[1].notes[60][0].gain = .5f;
+    e->configure(&bank,c,48000,{2,0},.5f);
+    e->push(midi(0x90,72)); render(*e);
+    assert(left.back() == .0625f && left == right && e->activeVoices() == 1);
+    Event key; key.type = EventType::ComputerKey; key.b = 0; key.a = 60; key.value = 1;
+    e->push(key); e->push(midi(0x80,72)); render(*e,12);
+    assert(left.back() == .0625f && e->activeVoices() == 1);
+    key.value = 0; e->push(key); render(*e,12);
+    assert(left.back() == 0 && e->activeVoices() == 0);
 }
-static void pedalCouplerVolumeTest() {
+static void couplerVolumeTest() {
     auto bank = organ();
     auto c = config();
     for (uint8_t d : {1,2}) {
         Stop stop = bank.stops.front(); stop.division = d; bank.stops.push_back(std::move(stop));
         c.routes[d] = {7,d,36,96,36,d,true};
     }
-    c.pedalCouplers = 3;
+    c.couplers = GreatToPedal | SwellToGreat;
     c.divisionVolumes = {.8f,.6f,.4f,1};
     c.couplerVolumes[0] = {true,.2f}; c.couplerVolumes[1] = {true,.9f};
     auto e = std::make_unique<Engine>(); e->configure(&bank,c,48000,{7,0},.5f);
@@ -386,28 +402,30 @@ static void pedalCouplerVolumeTest() {
         assert(std::abs(left.back() - .125f * total) < .00005f);
         assert(left == right && e->activeVoices() == voices);
     };
-    e->push(midi(0x92,60)); check(.2f+.9f+.4f,3);
-    // Keep one pedal key held. Each fader must affect only its own set of stops.
+    e->push(midi(0x92,60)); check(.2f+.4f,2);
+    // A held pedal key plays its own stops plus Great at the coupled level.
     Event great; great.type = EventType::CouplerVolume; great.a = 0; great.b = 1; great.value = 0;
-    e->push(great); check(.9f+.4f,3);
+    e->push(great); check(.4f,2);
     Event pedal; pedal.type = EventType::DivisionVolume; pedal.a = 2; pedal.value = 0;
-    e->push(pedal); check(.9f,3);
-    great.value = .2f; e->push(great); check(.2f+.9f,3);
-    pedal.value = .4f; e->push(pedal); check(.2f+.9f+.4f,3);
-    // A hand takes over a sounding pipe of the same pitch without another attack.
+    e->push(pedal); check(0,2);
+    great.value = .2f; e->push(great); check(.2f,2);
+    pedal.value = .4f; e->push(pedal); check(.2f+.4f,2);
+    // Great takes over its pipe from Pedal and opens the Swell pipe at the same pitch.
     e->push(midi(0x90,60)); render(*e);
     assert(left.front() < left.back() && left.front() < .19f);
     check(.8f+.9f+.4f,3);
+    e->push(midi(0x91,60)); check(.8f+.6f+.4f,3);
+    e->push(midi(0x81,60)); check(.8f+.9f+.4f,3);
     e->push(midi(0x91,64)); check(.8f+.6f+.9f+.4f,4);
     Event volume; volume.type = EventType::CouplerVolume; volume.a = 1; volume.b = 1; volume.value = 0;
     e->push(volume); check(.8f+.6f+.4f,4);
-    e->push(midi(0x80,60)); check(.2f+.6f+.4f,4);
-    // Bypass restores the manual fader for pedal notes already sounding.
-    volume.b = 0; e->push(volume); check(.2f+.6f+.6f+.4f,4);
-    Event manual; manual.type = EventType::DivisionVolume; manual.a = 0; manual.value = .95f;
-    e->push(manual); check(.2f+.6f+.6f+.4f,4);
-    e->push(midi(0x90,64)); check(.95f+.2f+.6f+.6f+.4f,5);
-    e->push(midi(0x82,60)); check(.95f+.6f,2);
+    // Disabling the override makes held Great notes follow the Swell fader again.
+    volume.b = 0; e->push(volume); check(.8f+.6f+.6f+.4f,4);
+    Event manual; manual.type = EventType::DivisionVolume; manual.a = 1; manual.value = .5f;
+    e->push(manual); check(.8f+.5f+.5f+.4f,4);
+    e->push(midi(0x80,60)); check(.2f+.5f+.4f,3);
+    e->push(midi(0x82,60)); check(.5f,1);
+    e->push(midi(0x81,64)); check(0,0);
 
     // A muted pedal release must stay muted even when the hand replays that same pitch.
     bank = organ(true); c.couplerVolumes[0] = {true,0};
@@ -444,7 +462,7 @@ static void benchmark() {
               << " ms; callback budget 10.667 ms. This is the build machine, NOT the 2013 Mac.\n";
 }
 int main(int argc, char** argv) {
-    tests(); layeredReleaseTest(); soundModelTest(); onDemandTest(); pedalCouplerTest(); pedalCouplerVolumeTest(); tuningTest(); divisionVolumeTest(); queueTest(); waveTest(argc > 1 ? argv[1] : "/tmp/quiet-organ-test.wav");
+    tests(); layeredReleaseTest(); soundModelTest(); onDemandTest(); couplerRoutingTest(); couplerVolumeTest(); tuningTest(); divisionVolumeTest(); queueTest(); waveTest(argc > 1 ? argv[1] : "/tmp/quiet-organ-test.wav");
     std::cout << "PASS: routing, calibration, registrations, release, expression, overflow, voice limits,\n"
                  "independent division volumes, 1000 audio rebuilds, MIDI parser, device fallback, concurrent queue, WAV bounds, on-demand stops, RT allocations.\n";
     if (argc > 2) benchmark();
